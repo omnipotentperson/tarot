@@ -31,12 +31,12 @@ const prefix = p => '../'.repeat(p.split('/').length-1);
 const linkList = (p,items) => `<ul class="index-list">${items.map(([href,label,note])=>`<li><a href="${prefix(p)}${esc(href)}">${esc(label)}</a>${note?` <span>${esc(note)}</span>`:''}</li>`).join('')}</ul>`;
 const drawBox = (positions,label) => `<section class="draw" data-draw aria-label="${esc(label)}">
 <h2>Draw here</h2>
-<p>The draw runs in your browser with cryptographic randomness. There is no question box on this page and nothing about the draw is sent anywhere.</p>
+<p>The draw happens in your browser, with a fair shuffle no one can predict or steer. There is no question box on this page and nothing about the draw is sent anywhere.</p>
 <script type="application/json" data-positions>${JSON.stringify(positions).replace(/</g,'\\u003c')}</script>
 <p><label><input type="checkbox" data-reversals checked> Allow reversed cards</label></p>
 <p><button type="button" data-draw-button>Draw ${positions.length===1?'one card':positions.length+' cards'}</button></p>
 <div data-draw-result aria-live="polite"><p>No cards drawn yet.</p></div>
-<noscript><p>Drawing needs JavaScript. The meanings and positions above work without it.</p></noscript></section>`;
+<noscript><p>Drawing here needs your browser's interactive features turned on. The meanings and positions above work without them.</p></noscript></section>`;
 
 function correspondence(card){
   const m = D.MAJORS.find(x=>x[0]===card.name);
@@ -75,11 +75,11 @@ ${img?`<figure><img data-card-img src="../${esc(img)}" alt="${esc(card.name)}, 1
 ${c.rows.map(([k,v])=>`<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('\n')}</tbody></table>
 <p>${esc(c.note)} <a href="../technique/decans-and-contacts.html">Decans and contacts, with the maths</a>.</p>
 ${drawBox(['One card'],`One-card draw`)}
-<p><a href="../index.html">Open the full reader</a> for spreads, technique layers and a local journal.</p>
+<p><a href="../index.html">Open the full reader</a> for spreads, extra layers of technique and a journal kept on your device.</p>
 <nav aria-label="Neighbouring cards"><p><a href="${slug(prev.name)}.html">← ${esc(prev.name)}</a> · <a href="index.html">All 78 cards</a> · <a href="${slug(next.name)}.html">${esc(next.name)} →</a></p></nav>`,{draw:true});
 }
 add('cards/index.html','All 78 tarot cards','Plain upright and reversed meanings, image descriptions and stated correspondences for all 78 cards.',
-`<h1>All 78 cards</h1><p class="lede">Short meanings from the site's own bundled data, a plain description of each 1909 Pamela Colman Smith image, and the correspondence convention named rather than hidden.</p>
+`<h1>All 78 cards</h1><p class="lede">Short meanings in the site's own words, a plain description of each 1909 Pamela Colman Smith image, and the correspondence convention named rather than hidden.</p>
 ${['Major','Wands','Cups','Swords','Pentacles'].map(g=>`<h2>${g==='Major'?'Major Arcana':g}</h2>${linkList('cards/index.html',deck.filter(c=>g==='Major'?c.suit==='major':c.suit===g.toLowerCase()).map(c=>[`cards/${slug(c.name)}.html`,c.name,c.desc]))}`).join('\n')}`);
 
 // ---- Spreads ---------------------------------------------------------------
@@ -107,7 +107,7 @@ for (const [key,[title,positions,intro]] of Object.entries(SPREADS)){
 <h2>Positions</h2><ol>${positions.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
 <p>Read each card in its position first, then look for repeats: suits, numbers, reversals, and cards that argue with each other. <a href="../technique/dignities.html">Elemental dignities</a> and <a href="../technique/quintessence.html">quintessence</a> are optional layers, explained with their maths.</p>
 ${drawBox(positions,`${title} draw`)}
-<p><a href="../index.html">Open this in the full reader</a> for the board layout, technique layers, printable sheet and local journal.</p>
+<p><a href="../index.html">Open this in the full reader</a> for the full layout, extra layers of technique, a printable sheet and a journal kept on your device.</p>
 <p><a href="index.html">All spreads</a></p>`,{draw:true});
 }
 add('spreads/index.html','Tarot spreads','Sixteen spreads with named positions and a working draw on each page. No account, no question sent anywhere.',
@@ -121,7 +121,7 @@ const TECH = {
 <table><caption>Pair rules used here</caption><thead><tr><th scope="col">Pair</th><th scope="col">Effect</th></tr></thead><tbody>
 <tr><td>Same element</td><td>Strongly reinforced</td></tr><tr><td>Fire–Air, Water–Earth</td><td>Supported</td></tr>
 <tr><td>Fire–Earth, Air–Water</td><td>Neutral</td></tr><tr><td>Fire–Water, Air–Earth</td><td>Weakened</td></tr></tbody></table>
-<h2>The maths</h2><p>Adjacency comes from the board geometry of the spread, not from list order. Each neighbouring pair is scored once (+2 same, +1 supported, 0 neutral, −1 weakened in plain terms), and a card's note is the sum of its pairs. Example: a Wands card (Fire) between Swords (Air, +1) and Cups (Water, −1) nets 0 — helped on one side, damped on the other, and the site says both instead of hiding them in the total.</p>
+<h2>The maths</h2><p>Neighbours are the cards next to each other in the layout, not merely next to each other in a list. Each neighbouring pair is scored once (+2 same, +1 supported, 0 neutral, −1 weakened in plain terms), and a card's note is the sum of its pairs. Example: a Wands card (Fire) between Swords (Air, +1) and Cups (Water, −1) nets 0 — helped on one side, damped on the other, and the site says both instead of hiding them in the total.</p>
 <p>Suit elements are Wands Fire, Cups Water, Swords Air, Pentacles Earth. Major Arcana elements follow the stated Golden Dawn-style table on each <a href="../cards/index.html">card page</a>.</p>`],
  quintessence:['Quintessence','Adding a spread down to one Major Arcana card, including where conventions disagree.',
  `<p class="lede">The quintessence reduces a whole spread to one Major Arcana card: the reading under the reading.</p>
@@ -130,9 +130,9 @@ const TECH = {
 <p>Because readers genuinely disagree about courts, reversals (subtract, or ignore orientation) and 22, the reader lets you choose the convention and shows the sum it used. A number you cannot check is decoration.</p>`],
  'decans-and-contacts':['Decans and contacts','The 36 decans, court spans, and what counts as a real contact with a chart.',
  `<p class="lede">Each sign splits into three 10° faces called decans: 12 × 3 = 36, assigned to the numbered cards 2–10 with Chaldean rulers, starting with the Two of Wands as Mars in Aries I.</p>
-<h2>The maths</h2><p>A longitude's decan is floor(longitude ÷ 10), 0–35. Mars at 133° is 13° Leo, decan 13, Leo II — the Six of Wands, ruled by Jupiter. A <em>contact</em> here means a planet actually sits inside a drawn card's span; near misses and whole-quadrant Aces and Pages are shown for reference and never claimed as contacts.</p>
+<h2>The maths</h2><p>To find a longitude's decan, divide the longitude by 10 and drop the fraction: a number from 0 to 35. Mars at 133° is 13° Leo, decan 13, Leo II — the Six of Wands, ruled by Jupiter. A <em>contact</em> here means a planet actually sits inside a drawn card's span; near misses and whole-quadrant Aces and Pages are shown for reference and never claimed as contacts.</p>
 <p>Kings, Queens and Knights hold 30° spans starting 20° into one sign. Sign Majors hold their sign; planetary and elemental Majors are matched by planet or element, and labelled as such.</p>
-<p>Planet longitudes come from the site's own low-precision engine, good to a fraction of a degree for this purpose — which is why a planet within about a degree of a decan edge should be read as on the edge, not firmly inside.</p>`],
+<p>Planet longitudes come from this site's own simplified sky sums, good to a fraction of a degree for this purpose — which is why a planet within about a degree of a decan edge should be read as on the edge, not firmly inside.</p>`],
  timing:['Timing, honestly','What tarot timing conventions can and cannot say, with the arithmetic shown.',
  `<p class="lede">Timing is the least reliable thing readers ask cards for. This site shows the convention and its uncertainty instead of a confident date.</p>
 <h2>The conventions</h2><p>Suit speed is the common one: Wands days, Swords weeks, Cups months, Pentacles seasons or years, scaled by the pip. Three of Wands ≈ three days; Three of Pentacles ≈ three seasons. Decan timing is stricter: a numbered card points at the roughly ten days the Sun spends in its decan — the Six of Wands is about 10°–20° Leo, early August — but it cannot say which year.</p>
@@ -149,14 +149,14 @@ const TECH = {
  'outcome-journal':['The outcome journal','Writing down what happened, so readings can be checked instead of remembered kindly.',
  `<p class="lede">Memory edits readings in their favour. A journal with outcomes does not.</p>
 <p>Keep four things: the question as asked, the cards and positions, what you thought it meant at the time, and a date to revisit. When you revisit, mark plainly whether it landed, partly landed, or missed, and what actually happened.</p>
-<h2>Reading your own numbers</h2><p>Small samples lie. Eight of ten readings “landing” sounds like 80%, but the honest 95% range for 8/10 runs roughly from 49% to 94%. Count recurring cards the same way: in twenty three-card spreads a given card is expected about 0.77 times, so seeing it three times is mildly interesting, not proof the deck is speaking in code. The local Mirror shows counts with these caveats attached, on your device only.</p>`]};
+<h2>Reading your own numbers</h2><p>Small samples lie. Eight of ten readings “landing” sounds like 80%, but the honest 95% range for 8/10 runs roughly from 49% to 94%. Count recurring cards the same way: in twenty three-card spreads a given card is expected about 0.77 times, so seeing it three times is mildly interesting, not proof the deck is speaking in code. The Mirror on your device shows counts with these caveats attached, and they go nowhere else.</p>`]};
 for (const [k,[t,d,b]] of Object.entries(TECH)) add(`technique/${k}.html`,t,d,`<h1>${esc(t)}</h1>\n${b}\n<p><a href="index.html">All technique</a> · <a href="../index.html">Open the reader</a></p>`);
 add('technique/index.html','Tarot technique, with the maths shown','Dignities, quintessence, decans, timing, reversals, clarifiers and the outcome journal — rules stated, arithmetic shown.',
 `<h1>Technique</h1><p class="lede">Every layer the reader can switch on, explained plainly, with its maths and its limits.</p>
 ${linkList('technique/index.html',Object.entries(TECH).map(([k,[t,d]])=>[`technique/${k}.html`,t,d]))}`);
 
 // ---- Seasons ---------------------------------------------------------------
-const fmt = d => d.toISOString().slice(0,16).replace('T',' ') + ' UTC';
+const fmt = d => d.toISOString().slice(0,16).replace('T',' ') + ' Greenwich Mean Time';
 const day = d => d.toISOString().slice(0,10);
 const seasons = y => A.seasonInstants(y);
 { // Mean Moon: the engine's own synodic model, labelled as mean, not true.
@@ -167,26 +167,26 @@ const seasons = y => A.seasonInstants(y);
     if(nm.getUTCFullYear()===YEAR) rows.push([nm,'New Moon (mean)']);
     if(fm.getUTCFullYear()===YEAR) rows.push([fm,'Full Moon (mean)']);}
   rows.sort((a,b)=>a[0]-b[0]);
-  add('seasons/moon-phases.html',`Moon phases ${YEAR}, with the model named`,
-   `Approximate mean new and full Moons for ${YEAR}, how the 29.530588853-day model works, and how far it can be from the true Moon.`,
+  add('seasons/moon-phases.html',`Moon phases ${YEAR}, with the working shown`,
+   `Approximate mean new and full Moons for ${YEAR}, how the 29.530588853-day average month works, and how far it can be from the true Moon.`,
 `<h1>Moon phases</h1><p class="lede">The Moon's age is the time since new Moon, counted in a mean synodic month of 29.530588853 days from a known new Moon (Julian Day 2451550.25972).</p>
-<p><strong>Honest limit:</strong> that is a <em>mean</em> Moon. The real Moon speeds up and slows down, so a true new or full Moon can fall hours — up to roughly half a day — either side of these instants, and the calendar date can shift near midnight or in your time zone. Good enough to plan a reading by; not an almanac.</p>
+<p><strong>Honest limit:</strong> that is a <em>mean</em> Moon. The real Moon speeds up and slows down, so a true new or full Moon can fall hours — up to roughly half a day — either side of these moments, and the calendar date can shift near midnight or in your time zone. Good enough to plan a reading by; not an almanac.</p>
 <h2>Mean new and full Moons, ${YEAR}</h2>
-<table><caption>Approximate, UTC</caption><thead><tr><th scope="col">Date</th><th scope="col">Phase</th></tr></thead><tbody>
+<table><caption>Approximate dates, Greenwich Mean Time</caption><thead><tr><th scope="col">Date</th><th scope="col">Phase</th></tr></thead><tbody>
 ${rows.map(([d,n])=>`<tr><td>${day(d)}</td><td>${n}</td></tr>`).join('\n')}</tbody></table>
-<p>Quarter phases fall about 7.4 days after each new and full Moon. The reader shows today's phase and age from the same model. <a href="../spreads/moon-cycle.html">Moon Cycle spread</a>.</p>`);
+<p>Quarter phases fall about 7.4 days after each new and full Moon. The reader shows today's phase and age from the same average Moon. <a href="../spreads/moon-cycle.html">Moon Cycle spread</a>.</p>`);
 }
-add('seasons/solstices-and-equinoxes.html','Solstices and equinoxes, computed',
- 'Equinox and solstice instants computed from apparent solar longitude, with the method and accuracy stated.',
+add('seasons/solstices-and-equinoxes.html','Solstices and equinoxes, worked out',
+ 'Equinox and solstice moments worked out from the Sun\'s apparent longitude, with the method and accuracy stated.',
 `<h1>Solstices and equinoxes</h1>
-<p class="lede">These are computed, not copied from a table: the instants the Sun's apparent longitude crosses 0°, 90°, 180° and 270°, found by bisection on a low-precision solar series after Meeus.</p>
-<p>Checked against published 2026 instants, all four landed within about ten minutes. Read them as accurate to roughly ten minutes, in UTC; your local date may differ.</p>
-${[YEAR-1,YEAR,YEAR+1].map(y=>{const s=seasons(y);return `<h2>${y}</h2><table><caption>Computed season instants, ${y}</caption><tbody>
+<p class="lede">These are worked out here, not copied from a table: the moments the Sun's apparent longitude crosses 0°, 90°, 180° and 270°, found by narrowing the time down step by step with simplified sums for the Sun's place, after Meeus.</p>
+<p>Checked against published 2026 moments, all four landed within about ten minutes. Read them as accurate to roughly ten minutes. Times are Greenwich Mean Time — London time in winter, an hour behind London in summer — so the date where you are may differ.</p>
+${[YEAR-1,YEAR,YEAR+1].map(y=>{const s=seasons(y);return `<h2>${y}</h2><table><caption>Season moments worked out for ${y}</caption><tbody>
 <tr><th scope="row">March equinox</th><td>${fmt(s.marchEquinox)}</td></tr>
 <tr><th scope="row">June solstice</th><td>${fmt(s.juneSolstice)}</td></tr>
 <tr><th scope="row">September equinox</th><td>${fmt(s.septemberEquinox)}</td></tr>
 <tr><th scope="row">December solstice</th><td>${fmt(s.decemberSolstice)}</td></tr></tbody></table>`}).join('\n')}
-<p>Northern-hemisphere season names are a convention; the instants themselves are the same everywhere.</p>`);
+<p>Northern-hemisphere season names are a convention; the moments themselves are the same everywhere.</p>`);
 const FEST = [
  ['imbolc','Imbolc','fixed','1 February (often kept 1–2 February)','First stirrings: light returning, seeds and plans still indoors. A good festival for asking what is quietly starting.'],
  ['ostara','Ostara','marchEquinox','the March equinox','Balance tipping toward light. Planting, beginnings, and the first version of a thing.'],
@@ -199,12 +199,12 @@ const FEST = [
 for (const [k,name,kind,when,note] of FEST){
   const computed = kind!=='fixed';
   add(`seasons/${k}.html`,`${name} — date and a plain note`,
-   `${name}: ${computed?`computed ${when} instants`:`conventional date, ${when}`}, what the festival marks, and a spread to use.`,
+   `${name}: ${computed?`the moments of ${when}, worked out here`:`conventional date, ${when}`}, what the festival marks, and a spread to use.`,
 `<h1>${name}</h1><p class="lede">${esc(note)}</p>
 <h2>When</h2>
-${computed?`<p>${name} is kept at ${when}. Computed instants (UTC, accurate to roughly ten minutes — <a href="solstices-and-equinoxes.html">method</a>):</p>
+${computed?`<p>${name} is kept at ${when}. The moments below are worked out by this site, accurate to roughly ten minutes (<a href="solstices-and-equinoxes.html">how</a>). Times are Greenwich Mean Time — London time in winter, an hour behind London in summer — so the date where you are may differ:</p>
 <ul>${[YEAR-1,YEAR,YEAR+1].map(y=>`<li>${y}: ${fmt(seasons(y)[kind])}</li>`).join('')}</ul>`
-:`<p>${name} is a cross-quarter festival, kept by convention on ${esc(when)} in the northern hemisphere. That is a calendar convention, not an astronomical instant: the exact midpoint between solstice and equinox falls a few days later, and traditions differ on which to keep. This page will not pretend one of them is the true date.</p>`}
+:`<p>${name} is a cross-quarter festival, kept by convention on ${esc(when)} in the northern hemisphere. That is a calendar convention, not a moment in the sky: the exact midpoint between solstice and equinox falls a few days later, and traditions differ on which to keep. This page will not pretend one of them is the true date.</p>`}
 <p>Southern-hemisphere readers generally shift the wheel six months; the dates above are northern.</p>
 <p><a href="../spreads/wheel.html">Wheel of the Year spread</a> · <a href="index.html">All seasons</a></p>`);
 }
@@ -219,39 +219,39 @@ ${computed?`<p>${name} is kept at ${when}. Computed instants (UTC, accurate to r
       if(prev!==null && prev<0 && v>=0 && start){ if(start<=Date.UTC(YEAR,11,31) && t>=Date.UTC(YEAR,0,1)) out[n].push([start,t]); start=null; }
       prev=v; } }
   add('seasons/retrogrades.html',`Retrogrades ${YEAR}, approximate and labelled`,
-   `Approximate retrograde periods for ${YEAR} computed from this site's own planet longitudes, with the method and error stated.`,
+   `Approximate retrograde periods for ${YEAR}, worked out from this site's own planet longitudes, with the method and error stated.`,
 `<h1>Retrogrades</h1>
-<p class="lede">A planet is retrograde when its apparent longitude decreases. These periods are computed that way, day by day, from the same low-precision engine the reader uses — no copied table.</p>
-<p><strong>Honest limit:</strong> station dates are approximate. Expect Mercury within about a day and the slow outer planets within several days of an ephemeris. Pluto is not in this engine, so it is not listed rather than guessed.</p>
+<p class="lede">A planet is retrograde when its apparent longitude decreases. These periods are worked out that way, day by day, from the same simplified sky sums the reader uses — no copied table.</p>
+<p><strong>Honest limit:</strong> station dates are approximate. Expect Mercury within about a day and the slow outer planets within several days of an ephemeris. Pluto is not in those sums, so it is not listed rather than guessed.</p>
 <h2>Approximate periods touching ${YEAR}</h2>
-<table><caption>Retrograde periods, UTC dates, approximate</caption><thead><tr><th scope="col">Planet</th><th scope="col">Stations retrograde</th><th scope="col">Stations direct</th></tr></thead><tbody>
-${planets.flatMap(n=>out[n].length?out[n].map(([s,e])=>`<tr><td>${n}</td><td>around ${day(new Date(s))}</td><td>around ${day(new Date(e))}</td></tr>`):[`<tr><td>${n}</td><td colspan="2">No station pair found touching ${YEAR} by this scan</td></tr>`]).join('\n')}
+<table><caption>Retrograde periods, Greenwich Mean Time dates, approximate</caption><thead><tr><th scope="col">Planet</th><th scope="col">Stations retrograde</th><th scope="col">Stations direct</th></tr></thead><tbody>
+${planets.flatMap(n=>out[n].length?out[n].map(([s,e])=>`<tr><td>${n}</td><td>around ${day(new Date(s))}</td><td>around ${day(new Date(e))}</td></tr>`):[`<tr><td>${n}</td><td colspan="2">No pair of turning points touching ${YEAR} was found</td></tr>`]).join('\n')}
 </tbody></table>
 <p>Retrograde motion is geometry, not a planet reversing. What you make of it is tradition; the dates above are the part that can be checked.</p>`);
 }
 add('seasons/eclipses.html','Eclipses — why this site lists no dates yet',
- 'What an eclipse needs geometrically, and why this engine cannot yet give eclipse dates it would stand behind.',
+ 'What an eclipse needs in the sky, and why this site cannot yet give eclipse dates it would stand behind.',
 `<h1>Eclipses</h1>
 <p class="lede">This page deliberately lists no eclipse dates.</p>
-<p>An eclipse needs a new or full Moon close to a lunar node, and a useful listing needs the type, magnitude and where on Earth it is visible. This site's Moon is a mean synodic model for phases and a low-precision longitude for charts; it has no lunar latitude, no node distance worth trusting to eclipse limits, and no visibility geometry. Dates produced from that would look precise and be wrong in the details that matter.</p>
+<p>An eclipse needs a new or full Moon close to a lunar node, and a useful listing needs the type, magnitude and where on Earth it is visible. This site's Moon is an average Moon for phases and a simplified longitude for charts; it has no lunar latitude, no distance from the node worth trusting to eclipse limits, and no sums for where on Earth an eclipse could be seen. Dates produced from that would look precise and be wrong in the details that matter.</p>
 <p>When a proper eclipse calculation is added and checked against a published catalogue, the dates will appear here with the method beside them. Until then, use a national almanac or space-agency eclipse page, and treat any tarot site's unlabelled eclipse table with suspicion — including, if it ever appears, this one.</p>
-<p><a href="moon-phases.html">Moon phases, with the model named</a> · <a href="index.html">All seasons</a></p>`);
-add('seasons/index.html','Seasons, Moon and sky','Moon phases, solstices, the eight festivals, retrogrades and eclipses — computed where this engine can, and labelled where it cannot.',
-`<h1>Seasons</h1><p class="lede">Computed where the maths here is good enough, conventional where the date is a convention, and empty where neither is true.</p>
-${linkList('seasons/index.html',[['seasons/moon-phases.html','Moon phases','mean model, limits stated'],['seasons/solstices-and-equinoxes.html','Solstices and equinoxes','computed, ~10 minutes'],['seasons/retrogrades.html','Retrogrades','approximate'],['seasons/eclipses.html','Eclipses','why no dates yet'],...FEST.map(([k,n])=>[`seasons/${k}.html`,n])])}`);
+<p><a href="moon-phases.html">Moon phases, with the working shown</a> · <a href="index.html">All seasons</a></p>`);
+add('seasons/index.html','Seasons, Moon and sky','Moon phases, solstices, the eight festivals, retrogrades and eclipses — worked out where this site can, and labelled where it cannot.',
+`<h1>Seasons</h1><p class="lede">Worked out where the maths here is good enough, conventional where the date is a convention, and empty where neither is true.</p>
+${linkList('seasons/index.html',[['seasons/moon-phases.html','Moon phases','average Moon, limits stated'],['seasons/solstices-and-equinoxes.html','Solstices and equinoxes','worked out, ~10 minutes'],['seasons/retrogrades.html','Retrogrades','approximate'],['seasons/eclipses.html','Eclipses','why no dates yet'],...FEST.map(([k,n])=>[`seasons/${k}.html`,n])])}`);
 
 // ---- Legal / info ----------------------------------------------------------
 const info = (file,t,d,b,opts) => add(file,t,d,`<h1>${esc(t)}</h1>\n${b}`,opts);
-info('privacy.html','Privacy','Local-first storage, what the optional AI reading sends, cookies, logs and third parties — plainly.',
-`<p class="lede">The Decan Ledger is local-first. There is no account, no advertising, and no third-party tracking script anywhere on this site.</p>
-<h2>What stays on your device</h2><p>Readings, journal entries, decks, custom spreads, settings, age confirmation and local statistics are stored in your browser's local storage on your device. Clearing site data deletes them, which is why the reader offers export. Optional journal encryption happens on your device; a forgotten passphrase cannot be recovered by anyone, including us.</p>
+info('privacy.html','Privacy','What stays on your device, what the optional AI reading sends, and who else is involved — plainly.',
+`<p class="lede">The Decan Ledger keeps your readings and journal on your device. There is no account, no advertising, and no one else is brought in to track you anywhere on this site.</p>
+<h2>What stays on your device</h2><p>Readings, journal entries, decks, custom spreads, settings, your confirmation that you are 18 or over and your own counts are saved by your browser on your device. Clearing what your browser has saved for this site deletes them, which is why the reader lets you export a copy. If you choose to lock your journal, the locking happens on your device; a forgotten passphrase cannot be recovered by anyone, including us.</p>
 <h2>What leaves your device, and when</h2>
-<ul><li><strong>Optional AI reading, only when you ask for one:</strong> the cards, positions, the intention or question you typed, and limited structured reading context are sent to this site's server and on to the AI provider to produce the text. Do not type anything into a question that you would not send to a third-party service. The local reading needs none of this.</li>
-<li><strong>Chart place lookup, only when you use it:</strong> the place name you type is sent to a geocoding service to get coordinates and time zone.</li>
-<li><strong>Hosting:</strong> the host necessarily processes ordinary request data such as IP address and browser type to serve pages and resist abuse. Abuse limits may use short-lived counters and hashed signals rather than a profile of you.</li>
-<li><strong>Aggregate counters in the app:</strong> the site counts a few enumerated events itself — a room viewed, a reading started or finished by spread name, a local fallback by reason. Each count is one event name and one value from a fixed list. No cookie, no identifier, no question, no cards, no journal, and the support and safety page is never counted because no value for it exists. These reference pages send no counters at all.</li>
-<li><strong>Fonts in the app</strong> load from Google Fonts, so Google sees an ordinary font request; these reference pages use system fonts and load nothing from anyone else. Card art is served by this site; only if the local image list itself fails to load does the app fall back to public-domain art on Wikimedia Commons.</li></ul>
-<h2>Cookies</h2><p>No advertising or analytics cookies — the counters above set none. Local storage is used as described above. No bot-check script is loaded in this build: if the AI service ever asks for a bot check, you simply get the local reading. If a bot check is added later, it will be named here first and may set its own strictly functional token.</p>
+<ul><li><strong>Optional AI reading, only when you ask for one:</strong> the cards, positions, the intention or question you typed, and a limited set of details about the reading are sent through this site to the company that provides the AI, to produce the text. Do not type anything into a question that you would not send to another company. The reading your device makes on its own needs none of this.</li>
+<li><strong>Chart place lookup, only when you use it:</strong> the place name you type is sent to a place-lookup service to find its position on the map and its time zone.</li>
+<li><strong>Putting the site online:</strong> the company that hosts the site necessarily sees the ordinary details every visit sends, such as the internet address your connection comes from and the kind of browser you use, so it can show the pages and resist abuse. The limits that stop abuse may keep short-lived tallies and a short-lived scrambled marker, rather than a profile of you.</li>
+<li><strong>Simple tallies in the reader:</strong> the site counts a few things itself — a room viewed, a reading started or finished by spread name, and a reading made on your device when the AI could not be used, by the broad reason why. Each tally is just what happened and one choice from a fixed list. It carries nothing that picks you out, no question, no cards and no journal, and the support and safety page is never counted because it is not on that list at all. These reference pages send no tallies at all.</li>
+<li><strong>Fonts in the reader</strong> come from Google Fonts, so Google sees an ordinary request for them; these reference pages use the lettering already on your device and load nothing from anyone else. Card art comes from this site; only if this site's own list of card pictures fails to arrive does the reader use the public-domain art on Wikimedia Commons.</li></ul>
+<h2>Following you around</h2><p>Nothing here is left in your browser for advertising or to track your visits — the tallies above leave nothing behind. What is saved on your device is described above. No check that you are a person, rather than an automated visitor, is loaded now: if the AI service ever asks for one, you simply get the reading your device makes. If such a check is added later, it will be named here first and may leave a small, strictly necessary pass in your browser so the check can work.</p>
 <h2>Sharing</h2><p>A share link or image contains what you chose to share. Intentions are excluded from share images by default; check before you send one.</p>
 <h2>Children</h2><p>This site is for adults, 18 and over.</p>
 <p>Last updated ${STAMP}. Material changes will be dated here rather than made quietly.</p>`);
@@ -260,9 +260,9 @@ info('terms.html','Terms of use','Adults only, entertainment and reflection, fai
 <ul><li><strong>Adults only.</strong> You must be 18 or older to use The Decan Ledger.</li>
 <li><strong>Entertainment and reflection.</strong> Readings, charts and dates here are for entertainment and personal reflection. They are not medical, mental-health, legal, financial or other professional advice, and they do not predict the future. See <a href="disclaimers.html">disclaimers</a>.</li>
 <li><strong>Your decisions are yours.</strong> Do not make health, safety, legal or money decisions on the basis of a card draw.</li>
-<li><strong>Fair use.</strong> Do not scrape, hammer, or automate the optional AI reading, evade its daily limits, or use the site to harm or harass anyone. Limits may change to keep the free site alive.</li>
+<li><strong>Fair use.</strong> Do not use automated tools to copy the site in bulk, overload it, or ask for optional AI readings, and do not evade its daily limits, or use the site to harm or harass anyone. Limits may change to keep the free site alive.</li>
 <li><strong>Your material.</strong> Journal entries and spreads you create are yours and live on your device. Export them if they matter; we cannot restore what we never held.</li>
-<li><strong>Availability.</strong> The site is provided as-is, free, with no warranty and no promise it will always be up. Optional AI readings may be unavailable, capped, or replaced by the local reading at any time.</li>
+<li><strong>Availability.</strong> The site is provided as-is, free, with no warranty and no promise it will always be up. Optional AI readings may be unavailable, reach their daily limit, or give way to the reading your device makes, at any time.</li>
 <li><strong>Support payments</strong> are voluntary gifts toward running costs, not purchases of readings, outcomes or priority.</li></ul>
 <p>Last updated ${STAMP}.</p>`);
 info('disclaimers.html','Disclaimers','Not medical, legal or financial advice; not a prediction; astronomy limits stated.',
@@ -270,30 +270,30 @@ info('disclaimers.html','Disclaimers','Not medical, legal or financial advice; n
 <ul><li>Nothing here is medical, mental-health, legal, financial, or professional advice of any kind.</li>
 <li>Readings do not predict events, reveal another person's thoughts, find lost objects, or diagnose anything.</li>
 <li>Optional AI text can be wrong, generic, or confidently beside the point. The cards, positions and maths are shown so you can check it.</li>
-<li>Astronomy here is low-precision and labelled: season instants to roughly ten minutes, a mean Moon that can be hours from the true one, approximate retrograde stations, and no eclipse dates at all until they can be done properly.</li>
+<li>The astronomy here is simplified and says so: the moments the seasons change to roughly ten minutes, an average Moon that can be hours from the true one, approximate retrograde turning points, and no eclipse dates at all until they can be done properly.</li>
 <li>Correspondences, timing and reversals are traditions with variants. The site names the convention it uses.</li>
 <li>If you are in crisis or unsafe, a deck is the wrong tool. <a href="support-and-safety.html">Support and safety</a> lists people who can actually help.</li></ul>
 <p>For adults 18 and over. Last updated ${STAMP}.</p>`);
 info('accessibility.html','Accessibility','Text-first readings, keyboard use, motion and contrast settings, and known limits.',
 `<p class="lede">Built to be usable without sight, without a mouse, on a small phone, and on a bad day.</p>
 <ul><li>Every card has a plain description of its image, and readings have a text-first view.</li>
-<li>These reference pages work at 320 pixels wide, with system fonts, no trackers, visible focus, and draws announced to screen readers.</li>
-<li>The reader offers text size, contrast and reduced-motion settings, and respects your system's reduced-motion preference.</li>
+<li>These reference pages work on a narrow phone screen, use the lettering already on your device, track no one, show clearly where the keyboard is, and announce draws to screen readers.</li>
+<li>The reader offers text size, contrast and reduced-motion settings, and respects the setting on your device that asks for less movement.</li>
 <li>Colour is never the only signal; positions and orientations are named in words.</li></ul>
-<h2>Known limits</h2><p>The chart wheel is a picture; its placements are also given as text, but the text is the accessible version, not the wheel. Some app screens are dense, and this is a small free site tested by its maker rather than certified against WCAG. The aim is WCAG 2.2 AA habits, honestly described, not a badge.</p>
+<h2>Known limits</h2><p>The chart wheel is a picture; its placements are also given as text, but the text is the accessible version, not the wheel. Some screens in the reader are dense, and this is a small free site tested by its maker rather than formally checked against the recognised accessibility guidelines. The aim is to follow those guidelines (known as WCAG 2.2 AA) honestly, not to claim a badge.</p>
 <p>Last updated ${STAMP}.</p>`);
 info('help.html','Help and status','Offline use, lost journal entries, AI limits, and how to check what the site is doing.',
-`<h2>Does it work offline?</h2><p>The reader is a progressive web app: after a first load, local readings, the journal and reference data work offline. Optional AI readings and place lookup need a connection.</p>
-<h2>Where did my journal go?</h2><p>It lives in one browser on one device. Clearing site data, private browsing, or a new phone means a new, empty journal. Export a backup from the grimoire and keep it somewhere you control; encrypted exports need the passphrase you set.</p>
-<h2>Why is the AI reading unavailable or capped?</h2><p>It costs real money per reading, so it has a visible daily allowance per visitor and a small global daily budget. When either is used up, the full local reading is still there. Nothing is paywalled behind it.</p>
-<h2>Are the dates exact?</h2><p>Season instants to about ten minutes; the Moon is a mean model; retrogrades are approximate; eclipses are not listed. Each <a href="seasons/index.html">seasons page</a> says so where it matters.</p>
-<h2>Status</h2><p>There is no separate status service. If the local reader loads, the core site is up; if only the AI reading fails, that is the cap or the provider, and the local reading is unaffected.</p>`);
-info('credits.html','Credits and licences','Pamela Colman Smith, the data, the fonts, and what is honestly not known.',
+`<h2>Does it work offline?</h2><p>After a first visit, readings made on your device, the journal and the reference material work offline. Optional AI readings and place lookup need a connection.</p>
+<h2>Where did my journal go?</h2><p>It lives in one browser on one device. Clearing what your browser has saved for this site, private browsing, or a new phone means a new, empty journal. Export a backup from the grimoire and keep it somewhere you control; a locked backup needs the passphrase you set.</p>
+<h2>Why is the AI reading unavailable or limited?</h2><p>It costs real money per reading, so it has a visible daily allowance for each visitor and a small daily budget for the whole site. When either is used up, the full reading your device makes is still there. Nothing is hidden behind a payment.</p>
+<h2>Are the dates exact?</h2><p>The moments the seasons change to about ten minutes; the Moon is an average Moon; retrogrades are approximate; eclipses are not listed. Each <a href="seasons/index.html">seasons page</a> says so where it matters.</p>
+<h2>Status</h2><p>There is no separate page reporting whether the site is working. If the reader opens, the main site is working; if only the AI reading fails, that is the daily limit or the company that provides the AI, and the reading your device makes is unaffected.</p>`);
+info('credits.html','Credits and licences','Pamela Colman Smith, the writing, the fonts, and what is honestly not known.',
 `<h2>Card images</h2><p>The 78 card illustrations are by <strong>Pamela Colman Smith</strong>, first published in 1909 in London, with Arthur Edward Waite's accompanying book. Smith drew the deck, including the fully illustrated minor arcana that made it the template for most decks since, and she is credited here by name rather than under a publisher's brand.</p>
-<p>Files are fetched from Wikimedia Commons copies of the 1909 <em>Pictorial Key to the Tarot</em> images. Honest limits: the exact scan, restoration and colouring history of each Commons file has not been audited file by file, modern card backs are not Smith's work, and public-domain status is jurisdiction-dependent. The repository's asset licence file records what is known and what is not.</p>
-<h2>Words and data</h2><p>Card meanings, image descriptions, spreads added by this site, and these pages are original plain-language writing bundled with the site, not copied from a book and not mass-generated. Correspondences follow the Golden Dawn-style convention named on each page; the tradition is older than all of us and belongs to no one here.</p>
-<h2>Maths</h2><p>Low-precision solar and planetary series in the tradition of Jean Meeus, <em>Astronomical Algorithms</em>, implemented in this site's own code with accuracy stated where the numbers appear.</p>
-<h2>Fonts and code</h2><p>The app uses Cinzel, Cinzel Decorative and EB Garamond from Google Fonts under the SIL Open Font License; these pages use your system fonts. Site code is the maker's own unless a file says otherwise.</p>
+<p>The pictures come from Wikimedia Commons copies of the 1909 <em>Pictorial Key to the Tarot</em> images. Honest limits: the exact scan, restoration and colouring history of each Commons picture has not been checked picture by picture, modern card backs are not Smith's work, and whether they are in the public domain depends on where you live. A licence note kept with the site's source material records what is known and what is not.</p>
+<h2>Words and correspondences</h2><p>Card meanings, image descriptions, spreads added by this site, and these pages are original plain-language writing kept with the site, not copied from a book and not turned out in bulk by a machine. Correspondences follow the Golden Dawn-style convention named on each page; the tradition is older than all of us and belongs to no one here.</p>
+<h2>Maths</h2><p>Simplified sums for the Sun and planets, in the tradition of Jean Meeus, <em>Astronomical Algorithms</em>, worked out by this site itself, with the accuracy stated where the numbers appear.</p>
+<h2>Fonts and the site itself</h2><p>The reader uses Cinzel, Cinzel Decorative and EB Garamond from Google Fonts under the SIL Open Font License; these pages use the lettering already on your device. The site is the maker's own work unless a page says otherwise.</p>
 <p>Last updated ${STAMP}.</p>`);
 info('support-and-safety.html','Support and safety','Crisis, domestic violence and sexual assault resources, verified 17 December 2026. No tracking on this page.',
 `<p><button type="button" data-quick-exit>Leave this page quickly</button></p>

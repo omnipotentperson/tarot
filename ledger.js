@@ -52,7 +52,7 @@
         vault.record = await L.encryptVault(journals, key, salt);
         saveJSON(VAULT_KEY, vault.record);
       } catch(e){
-        APP.storageWarning = 'The encrypted journal could not be written to local storage. Export an encrypted backup before closing this tab.';
+        APP.storageWarning = 'The locked journal could not be saved in this browser. Download a locked backup before closing this tab.';
       }
     }, 200);
   }
@@ -107,7 +107,7 @@
   }
   function unlockFormHtml(prefix){
     return `<div class="reading-panel"><div class="reading-text">
-      <p><strong>Your journal is locked.</strong> Notes are encrypted on this device (AES-GCM, passphrase stretched with PBKDF2). Nobody can recover a forgotten passphrase — not this site, not anyone.</p></div>
+      <p><strong>Your journal is locked.</strong> Notes are locked on this device with a passphrase only you know. Nobody can recover a forgotten passphrase — not this site, not anyone.</p></div>
       <div class="form-grid tool-form"><div class="form-group">
         <label for="${prefix}Pass">Journal passphrase</label>
         <input type="password" id="${prefix}Pass" autocomplete="current-password"></div></div>
@@ -302,15 +302,15 @@
         ${hasDraft ? '<p>A physical reading is half entered. <button type="button" class="mini-btn" data-go="physical">Finish it</button></p>' : ''}
         ${last ? `<p>Last reading: ${esc(last.spread?.title || SPREAD_CONFIGS[last.spreadType]?.title || 'Reading')}, ${esc(fmtDate(last.createdAt))}. <button type="button" class="mini-btn" id="todayResume">Open it</button></p>` : ''}
       </div>` : ''}
-      <details class="grimoire-details"><summary>Personal day number (optional, not stored)</summary><div class="tool-body">
+      <details class="grimoire-details"><summary>Personal day number (optional, not saved)</summary><div class="tool-body">
         <div class="form-grid tool-form"><div class="form-group"><label for="personalBirth">Birth date</label>
         <input type="date" id="personalBirth"></div></div>
         <div class="result-actions"><button type="button" class="ghost-btn" id="personalBtn">Work it out here</button></div>
         <p id="personalOut" aria-live="polite"></p>
       </div></details>
       <details class="grimoire-details"><summary>Moon and Wheel calendar file</summary><div class="tool-body">
-        <p>New and full Moons for twelve months, plus the eight festivals, as one .ics file your calendar can import. Moon instants are computed from this site's Sun and Moon longitudes (within roughly an hour, not observatory grade); equinoxes and solstices to roughly ten minutes; fixed festivals keep their common dates. Each event says which calculation made it.</p>
-        <div class="result-actions"><button type="button" class="ghost-btn" id="calendarBtn">Download .ics calendar</button></div>
+        <p>New and full Moons for twelve months, plus the eight festivals, as one calendar file you can add to your calendar. Moon times are worked out from this site's Sun and Moon longitudes (within roughly an hour, not observatory grade); equinoxes and solstices to roughly ten minutes; fixed festivals keep their common dates. Each event says how its time was worked out.</p>
+        <div class="result-actions"><button type="button" class="ghost-btn" id="calendarBtn">Download calendar file</button></div>
       </div></details>
       <p class="meta-copy center">No account. Your journal stays on this device. The whole reading is free.</p>`;
     bindGo(el);
@@ -325,7 +325,7 @@
     $('#personalBtn').addEventListener('click', () => {
       const r = L.personalDay($('#personalBirth').value, new Date());
       $('#personalOut').textContent = r ? `Personal day ${r.value}. ${r.note} (${r.steps.join('; ')}. ${r.method})`
-        : 'Pick a birth date first. It is used here and not stored.';
+        : 'Pick a birth date first. It is used here and not saved.';
     });
     $('#calendarBtn').addEventListener('click', downloadCalendar);
   }
@@ -386,10 +386,10 @@
     el.innerHTML = `
       <div class="tool-list">
         ${toolRow('journal','Outcome journal', journalLocked() ? 'Locked — unlock to read or write' : 'What you thought, and what actually happened')}
-        ${toolRow('mirror','The Mirror','Your patterns, counted locally with caveats')}
+        ${toolRow('mirror','The Mirror','Your patterns, counted on this device, with caveats')}
         ${toolRow('favorites','Favorites','Saved cards and reference entries')}
-        ${toolRow('grimoire','Export and backup','JSON, Markdown, print, encrypted file')}
-        ${toolRow('settings','Journal lock', journalEncrypted() ? (journalLocked() ? 'Encryption on, locked' : 'Encryption on, unlocked') : 'Optional passphrase encryption')}
+        ${toolRow('grimoire','Download and backup','A restorable file, plain text, print, or a locked backup')}
+        ${toolRow('settings','Journal lock', journalEncrypted() ? (journalLocked() ? 'Lock on, locked' : 'Lock on, unlocked') : 'Optional passphrase lock')}
       </div>
       <details class="grimoire-details"><summary>Printable sheets</summary><div class="tool-body">
         <div class="form-grid tool-form"><div class="form-group"><label for="sheetSpread">Spread</label>
@@ -446,21 +446,21 @@
   let allowance = null, allowanceState = 'unknown';
   function allowanceText(){
     if(typeof navigator !== 'undefined' && navigator.onLine === false)
-      return 'Offline: local readings, journal, and library all work. AI needs a connection.';
+      return 'No connection: local readings, journal, and library all work. AI needs a connection.';
     if(allowanceState === 'ok' && allowance){
-      if(allowance.disabled) return 'AI is switched off on the server right now. Local readings are complete and free.';
+      if(allowance.disabled) return 'AI is switched off right now. Local readings are complete and free.';
       if(allowance.capped || allowance.remaining <= 0)
-        return `Today's free AI readings are used up (${allowance.used} of ${allowance.limit}). Local readings stay free and complete${allowance.resetsAt ? `; AI resets ${fmtDate(allowance.resetsAt)}` : ''}.`;
+        return `Today's free AI readings are used up (${allowance.used} of ${allowance.limit}). Local readings stay free and complete, and more AI readings come when the daily limit resets.`;
       return `Free AI readings today: ${allowance.remaining} of ${allowance.limit} left. Local readings are unlimited.`;
     }
     if(APP.lastAiError?.code === 'bot-check')
-      return 'The AI service asked for a bot check that is not set up here yet. Local readings work as usual.';
-    return 'AI is optional and capped daily; the allowance shows here when the service answers. Local readings always work.';
+      return 'AI asked for a check that a person is asking, and that check is not set up here yet. Local readings work as usual.';
+    return 'AI is optional and limited each day; how many are left shows here when AI answers. Local readings always work.';
   }
   async function refreshAllowance(){
     try {
       const res = await fetch('/api/ai-allowance', { headers:{ 'Accept':'application/json' } });
-      if(!res.ok) throw new Error('no allowance endpoint');
+      if(!res.ok) throw new Error('no answer');
       allowance = await res.json(); allowanceState = 'ok';
     } catch(e){ allowanceState = 'unavailable'; }
     const el = $('#aiAllowance'); if(el) el.textContent = allowanceText();
@@ -588,7 +588,7 @@
         includeModernBlank: $('#runeBlank').checked });
       const labels = n === 1 ? ['Your rune'] : ['What was','What is','What may come'];
       $('#runeResult').innerHTML = `<div class="rune-grid">${items.map((it,i) => runeCardHtml(it, labels[i])).join('')}</div>
-        <p class="meta-copy center">Drawn with ${esc(L.randomnessSource())}, without replacement. Runes are not saved to the journal yet.</p>`;
+        <p class="meta-copy center">Drawn at random on this device, no rune repeated. Runes are not saved to the journal yet.</p>`;
     };
     $('#runeOne').addEventListener('click', () => draw(1));
     $('#runeThree').addEventListener('click', () => draw(3));
@@ -649,8 +649,8 @@
       ...L.RUNES.map(r => ({ kind:'rune', id:r.name, title:r.name, body:`${r.literal} ${r.meaning}`, source:'Runes' })),
       ...[['physical','Enter physical cards','real deck manual'],['birthchart','Birth chart','natal rising transits'],
           ['builder','Spread builder','custom spread'],['sigil','Sigil forge','intention symbol'],
-          ['mirror','The Mirror','patterns statistics'],['trust','How it works','math privacy randomness AI cookies'],
-          ['safety','Support and safety','crisis help resources'],['grimoire','Export and backup','json markdown encrypted'],
+          ['mirror','The Mirror','patterns counts'],['trust','How it works','math privacy randomness AI saved'],
+          ['safety','Support and safety','crisis help resources'],['grimoire','Download and backup','backup plain text locked file'],
           ['today','Today in the sky','moon solstice equinox transits']].map(([id,title,body]) =>
           ({ kind:'tool', id, title, body, source:'Tools' })),
       ...referenceEntries()
@@ -675,7 +675,7 @@
   function renderSearch(){
     const el = $('#searchContent'); if(!el) return;
     el.innerHTML = `<div class="form-grid tool-form"><div class="form-group" style="grid-column:1/-1">
-        <label for="ledgerSearch">Search everything local</label>
+        <label for="ledgerSearch">Search this site and your journal</label>
         <input id="ledgerSearch" type="search" placeholder="Try “Tower”, “quintessence”, “moon”, or a journal word" autocomplete="off"></div></div>
       ${journalLocked() ? '<p class="meta-copy">Journal locked, so journal notes are not searched.</p>' : ''}
       <div id="ledgerSearchOut" aria-live="polite"></div>`;
@@ -684,7 +684,7 @@
       $('#ledgerSearchOut').innerHTML = !e.target.value.trim() ? '' : hits.length
         ? `<div class="tool-list">${hits.map((h,i) =>
             `<button type="button" class="tool-row-card" data-hit="${i}"><strong>${esc(h.title)}</strong><span>${esc(h.source)} · ${esc(String(h.body).slice(0,140))}</span></button>`).join('')}</div>`
-        : '<p class="meta-copy">Nothing local matches that yet.</p>';
+        : '<p class="meta-copy">Nothing here matches that yet.</p>';
       $$('[data-hit]', el).forEach(b => b.addEventListener('click', () => openEntry(hits[Number(b.dataset.hit)])));
     });
   }
@@ -773,18 +773,18 @@
       <h3 class="reading-notes-title">Journal lock</h3>
       <div id="vaultPanel">
       ${!journalEncrypted() ? `
-        <p>Optional. Turn this on and journal notes are encrypted on this device with a passphrase only you know (AES-GCM; PBKDF2, ${L.VAULT_ITERATIONS.toLocaleString()} rounds). Cards and questions in saved readings are <strong>not</strong> encrypted — journal notes are.</p>
-        <p class="storage-warning">A forgotten passphrase cannot be recovered. Export an encrypted backup first if these notes matter.</p>
+        <p>Optional. Turn this on and journal notes are locked on this device with a passphrase only you know. Cards and questions in saved readings are <strong>not</strong> locked — journal notes are.</p>
+        <p class="storage-warning">A forgotten passphrase cannot be recovered. Download a locked backup first if these notes matter.</p>
         <div class="form-grid tool-form">
           <div class="form-group"><label for="vaultPass">Passphrase (8+ characters)</label><input type="password" id="vaultPass" autocomplete="new-password"></div>
           <div class="form-group"><label for="vaultPass2">Again</label><input type="password" id="vaultPass2" autocomplete="new-password"></div>
         </div><p class="storage-warning" id="vaultError" role="alert"></p>
-        <div class="result-actions"><button type="button" class="ghost-btn" id="vaultEnable">Encrypt my journal</button></div>`
+        <div class="result-actions"><button type="button" class="ghost-btn" id="vaultEnable">Lock my journal</button></div>`
       : journalLocked() ? unlockFormHtml('settings')
-      : `<p>Journal encryption is on and unlocked. Notes are ciphertext at rest and plain text only in this tab's memory.</p>
+      : `<p>The journal lock is on and the journal is unlocked. Notes stay locked away when you close or lock this tab, and are readable here only while it is unlocked.</p>
          <div class="result-actions">
            <button type="button" class="ghost-btn" id="vaultLock">Lock now</button>
-           <button type="button" class="ghost-btn" id="vaultDisable">Turn encryption off</button>
+           <button type="button" class="ghost-btn" id="vaultDisable">Turn the lock off</button>
          </div>`}
       </div>
       <div class="form-grid tool-form"><div class="form-group"><label for="autoLock">Auto-lock after</label>
@@ -792,8 +792,8 @@
           .map(([v,l]) => `<option value="${v}" ${auto===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
       <h3 class="reading-notes-title">Connection</h3>
       <p id="offlineState" role="status">${navigator.onLine === false
-        ? 'Offline. Readings, runes, journal, library, and study work; AI needs a connection.'
-        : 'Online. The app also works offline after its first load; only AI needs a connection.'}</p>
+        ? 'No connection. Readings, runes, journal, library, and study still work; AI needs a connection.'
+        : 'Online. This site also works without a connection once you have visited it; only AI needs one.'}</p>
       <p class="meta-copy">Seasonal theme is at the top of the page. Reduced motion from your device is always respected.</p>`;
     window.VeilFeatures?.bindSettings();
     if(journalLocked()) bindUnlock('settings');
@@ -805,7 +805,7 @@
     });
     $('#vaultLock')?.addEventListener('click', lockJournal);
     $('#vaultDisable')?.addEventListener('click', () => {
-      if(confirm('Turn journal encryption off? Notes will be stored in plain text in this browser again.')) disableVault();
+      if(confirm('Turn the journal lock off? Notes will be saved readable in this browser again.')) disableVault();
     });
     $('#autoLock').addEventListener('change', e => { localStorage.setItem('ledger.autoLock', e.target.value); armAutoLock(); });
   }
@@ -814,20 +814,20 @@
     const section = (title, body) => `<details class="grimoire-details"><summary>${esc(title)}</summary><div class="tool-body">${body}</div></details>`;
     el.innerHTML = `
       <div class="reading-panel"><div class="reading-text">
-      <p><strong>The short version:</strong> no account, no ads, no coins, no streaks, no fake psychics. Your journal stays on this device. The site computes the cards and technique itself; AI, when it is used at all, only writes prose from that computed result. Every rule below is the rule the code runs.</p></div></div>
-      ${section('Randomness, exactly', `<p>Shuffles, draws, clarifiers, and runes use <strong>${esc(L.randomnessSource())}</strong> in this browser, with rejection sampling so no card is favoured by modulo bias, and a Fisher-Yates shuffle of the full 78. Cards are dealt without replacement. A drawn tarot card is reversed <strong>33 times in 100</strong>. The optional cut rotates the shuffled deck where you chose; it does not re-randomise anything. Today's card and rune are different by design: a hash of the local date, the same for everyone, upright, explained where they appear.</p>`)}
+      <p><strong>The short version:</strong> no account, no ads, no coins, no streaks, no fake psychics. Your journal stays on this device. The site works out the cards and technique itself; AI, when it is used at all, only writes the words from that result. Every rule below is the rule this site actually follows.</p></div></div>
+      ${section('Randomness, exactly', `<p>Shuffles, draws, clarifiers, and runes use <strong>${L.randomnessSource() === 'crypto.getRandomValues' ? 'your browser’s strongest built-in source of chance' : 'your browser’s built-in source of chance'}</strong>, with the numbers checked so no card is favoured over another, and the full 78 shuffled so every order is equally likely. No card can come up twice in one reading. A drawn tarot card is reversed <strong>33 times in 100</strong>. The optional cut rotates the shuffled deck where you chose; it does not shuffle anything again. Today's card and rune are different by design: each is chosen from the date alone, so the same date gives everyone the same one, upright, explained where they appear.</p>`)}
       ${section('The tarot math', `<p><strong>Elemental dignities</strong> only judge positions that touch on the board. Same element +2; Fire/Water and Air/Earth −2; in the Golden Dawn scheme Fire/Air and Water/Earth +1; the rest 0. A simpler opposites-only scheme is in the reading tools.</p>
         <p><strong>Quintessence</strong> adds card numbers under conventions you pick (courts excluded, 11–14, or 1–4; Fool 0 or 22; digit reduction or subtracting 22s) and shows every step.</p>
         <p><strong>Correspondences</strong> are Golden Dawn-style: Majors to sign, planet, or element; numbered cards 2–10 to the 36 decans with Chaldean rulers; courts to 30° spans; Aces and Pages to a broad quadrant that is shown for reference and never used for contact claims. Traditions differ, and this site names the one it uses.</p>
         <p><strong>Timing</strong> shows several traditional methods side by side and says when they disagree. None of them is a promise or a date.</p>`)}
-      ${section('The astrology math', `<p>Planet longitudes come from a compact ephemeris computed on this device. Equinoxes and solstices are found from the Sun's apparent longitude, accurate to roughly ten minutes. Moon age uses the mean synodic month (29.530588853 days) from a known new Moon; calendar new/full Moons are refined against the site's Sun and Moon longitudes and labelled within roughly an hour. This is honest hobby astronomy, not an observatory, and birth time matters most for Rising and houses. City lookup, when you cast a chart, is the one place a place name leaves the page, to OpenStreetMap's geocoder and a timezone service; birth date and time do not.</p>`)}
-      ${section('When AI is used, and what it gets', `<p>AI is optional, capped, and never the source of the cards. A reading request sends the spread, positions, drawn cards, your question, the season and sky summary, your chosen tone and depth, and — only with the visible chart toggle on — Sun, Moon, Rising, transit aspects, and planets that actually fall in a drawn card's span. It never sends journal notes, deck notes, birth date, birth time, or city.</p>
-        <p>Free AI is limited to <strong>10 readings a day per visitor</strong> with a <strong>$0.25 a day</strong> site-wide kill switch, shown calmly where you draw. When the cap is hit, offline, or the service is down, the complete local reading appears instead and says so. Question phrasing help, spread suggestions, the study tutor, the Mirror, runes, and numerology are local rules and counting — no AI, labelled as such. There are no AI psychics, companions, or invented readers here.</p>`)}
-      ${section('Privacy, storage, and cookies', `<p><strong>Cookies: none set by this app.</strong> No third-party analytics script runs in this page. The site keeps its own aggregate counters only: an enumerated event (a room viewed, a reading started or finished by spread name, a local fallback by reason) with no cookie, no identifier, no question, and no cards — and the support and safety page is never counted, because no value for it exists. Fonts load from Google Fonts; no bot-check script is loaded in this build, so a bot check simply means the local reading. Readings, journal, favorites, decks, spreads, settings, study boxes, tone, theme, and the 18+ attestation live in this browser's local storage, under their original key names so old journals survive the rename. Clearing site data deletes them; export first.</p>
-        <p>Optional journal encryption keeps journal notes as AES-GCM ciphertext at rest. It does not encrypt questions or cards, a locked journal cannot be searched or exported, and a forgotten passphrase is gone for good. Share links carry the cards and, if present, the reading text in the link itself — anyone with the link sees it. Share images exclude your question unless you tick the box, and never include journal notes. Hosting and AI providers necessarily see ordinary network requests; no site can honestly promise otherwise.</p>`)}
+      ${section('The astrology math', `<p>Planet longitudes come from a compact ephemeris worked out on this device. Equinoxes and solstices are found from the Sun's apparent longitude, accurate to roughly ten minutes. Moon age uses the mean synodic month (29.530588853 days) from a known new Moon; calendar new/full Moons are refined against the site's Sun and Moon longitudes and labelled within roughly an hour. This is honest hobby astronomy, not an observatory, and birth time matters most for Rising and houses. City lookup, when you cast a chart, is the one place a place name leaves the page, to OpenStreetMap, to find the place, and to a timezone lookup; birth date and time do not.</p>`)}
+      ${section('When AI is used, and what it gets', `<p>AI is optional, limited each day, and never the source of the cards. Asking for an AI reading sends the spread, positions, drawn cards, your question, the season and sky summary, your chosen tone and depth, and — only with the chart box above the draw ticked — Sun, Moon, Rising, transit aspects, and planets that actually fall in a drawn card's span. It never sends journal notes, deck notes, birth date, birth time, or city.</p>
+        <p>Free AI is limited to <strong>10 readings a day per visitor</strong> and the whole site stops asking AI after <strong>$0.25 a day</strong>, shown calmly where you draw. When a daily limit is reached, there is no connection, or AI is not answering, the complete local reading appears instead and says so. Question phrasing help, spread suggestions, the study tutor, the Mirror, runes, and numerology are simple rules and counting done on your device — no AI, and labelled that way. There are no AI psychics, companions, or invented readers here.</p>`)}
+      ${section('Privacy and what is saved', `<p><strong>Nothing is planted in your browser to follow you, and no outside company counts your visits here.</strong> The site keeps only its own plain totals: how often a room was viewed, a reading was started or finished (by spread name), or a local reading was used instead of AI (by reason) — with nothing that names you, no question, and no cards. The support and safety page is never counted at all. Fonts come from Google Fonts. There is no “prove you are a person” check on this site yet, so if AI ever asks for one, you simply get the local reading. Readings, journal, favorites, decks, spreads, settings, study boxes, tone, theme, and your 18+ answer are saved in this browser on this device, in a way that keeps older journals working after the site's rename. Clearing this site's saved information in your browser deletes them, so download a copy first.</p>
+        <p>The optional journal lock keeps journal notes locked with a passphrase only you know. It does not lock questions or cards, a locked journal cannot be searched or downloaded, and a forgotten passphrase is gone for good. Share links carry the cards and, if present, the reading text in the link itself — anyone with the link sees it. Share images exclude your question unless you tick the box, and never include journal notes. The companies that put this site online and provide the AI necessarily see that your device visited and what was sent to AI; no site can honestly promise otherwise.</p>`)}
       ${section('Uncertainty, plainly', `<p>Tarot, astrology, runes, and numerology are reflective traditions, not evidence. This site is careful with the parts that can be checked — shuffles, degrees, sums, dates — because the rest cannot be. A reading cannot diagnose, predict a person, settle a medical, legal, or financial question, or tell you what someone else thinks. The journal exists so your own record, over time, outranks anyone's certainty.</p>
-        <p>Safety wording is human-written. A narrow local check pauses self-harm questions and shows resources before abuse questions; ordinary grief is not blocked, the check can be wrong in both directions, and the footer link is always there.</p>`)}
-      ${section('Age, access, and support', `<p>18+, by calm self-attestation remembered locally; support resources are reachable before attesting. Keyboard order follows position order, targets are thumb-sized, reduced motion is respected, text-first readings are complete, and the layout is built to work at 320px. Support links sit at the very bottom of the page, never inside a reading. There is no contact email published yet; rather than invent one, this page says so.</p>`)}
+        <p>Safety wording is human-written. A narrow check on your own device pauses self-harm questions and shows resources before abuse questions; ordinary grief is not blocked, the check can be wrong in both directions, and the footer link is always there.</p>`)}
+      ${section('Age, access, and support', `<p>18+ — you simply say so, and that answer is remembered on this device; support resources are reachable before you answer. Keyboard order follows position order, buttons are thumb-sized, reduced motion is respected, text-only readings are complete, and the pages are built to work on a narrow phone screen. Support links sit at the very bottom of the page, never inside a reading. There is no contact email published yet; rather than invent one, this page says so.</p>`)}
       <div class="result-actions"><button type="button" class="ghost-btn" data-go="safety">Support and safety</button></div>`;
     bindGo(el);
   }

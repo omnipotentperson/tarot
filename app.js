@@ -82,7 +82,7 @@ function persistReadings(){
       list.splice(i,1);
     }
   }
-  APP.storageWarning = 'This browser is out of local storage, so the newest changes may not be saved. Export your grimoire, then clear some old readings.';
+  APP.storageWarning = 'This browser has no room left to save in, so the newest changes may not be saved. Download a copy of your grimoire, then clear some old readings.';
   return false;
 }
 function $(sel, root=document){ return root.querySelector(sel); }
@@ -437,7 +437,7 @@ function updateChartSummaryToggle(){
   if(!state) return;
   const has = Boolean(APP.currentChart?.natal?.length);
   state.textContent = !has
-    ? 'No chart cast this session yet, so readings use the cards and current sky only. Cast a chart first if you want it woven in.'
+    ? 'No chart cast yet, so readings use the cards and current sky only. Cast a chart first if you want it woven in.'
     : chartSummaryEnabled()
       ? 'On: readings include your Sun, Moon, Rising, current transit aspects, and the degrees of planets that actually fall in a drawn card’s zodiac span. Never your birth date, time, or city.'
       : 'Off: your chart stays out of readings entirely.';
@@ -632,11 +632,11 @@ function structuredDraws(draws){ return draws.map(d => ({card:d.card.name, rever
 function aiFallbackNote(){
   const e = APP.lastAiError || {};
   if(e.code === 'capped') return 'Local reading — today\u2019s free AI allowance is used up, so this was woven on your device from the cards themselves. The full local reading is always free.';
-  if(e.code === 'bot-check') return 'Local reading — the AI service asked for a bot check that is not set up here yet, so this was woven on your device from the cards themselves.';
+  if(e.code === 'bot-check') return 'Local reading — AI asked for a check that a person is asking, and that check is not set up here yet, so this was woven on your device from the cards themselves.';
   if(e.code === 'offline') return 'Local reading — AI needs a connection, so this was woven on your device from the cards themselves.';
   if(e.code === 'safety') return 'Local reading — AI was not used for this question. The support resources above are human-written; this was woven on your device from the cards themselves.';
   if(e.code === 'invalid-output') return 'Local reading — the AI text did not pass this site\u2019s checks against the cards actually drawn, so it was thrown away rather than shown, and this was woven on your device instead.';
-  if(e.code === 'ai-disabled') return 'Local reading — AI is switched off on the server right now, so this was woven on your device from the cards themselves. The full local reading is always free.';
+  if(e.code === 'ai-disabled') return 'Local reading — AI is switched off right now, so this was woven on your device from the cards themselves. The full local reading is always free.';
   return 'Local reading — the AI reading is unavailable right now, so this was woven on your device from the cards themselves.';
 }
 function tarotPayload(reading, deeper=false){
@@ -835,7 +835,7 @@ function renderLibrary(){
   $('#libGrid').innerHTML = cards.map(card => {
     const fav = isFavorite('cards', card.name);
     return `<article class="lib-card" data-card="${escapeHtml(card.name)}" role="button" tabindex="0" aria-label="Open ${escapeHtml(card.name)}">
-      <button class="favorite-toggle ${fav?'active':''}" type="button" data-favorite-kind="cards" data-favorite-id="${escapeHtml(card.name)}" aria-label="Toggle favorite">★</button>
+      <button class="favorite-toggle ${fav?'active':''}" type="button" data-favorite-kind="cards" data-favorite-id="${escapeHtml(card.name)}" aria-label="Save or remove this favorite">★</button>
       <div class="lc-img">${safeImageUrl(card.image) ? `<img src="${escapeHtml(safeImageUrl(card.image))}" alt="${escapeHtml(card.name)}" loading="lazy" decoding="async" width="70" height="116" />` : '<span>✧</span>'}</div>
       <div class="lc-name">${escapeHtml(card.name)}</div>
       <div class="lc-suit">${escapeHtml(card.arcana || card.suit)}</div>
@@ -1050,7 +1050,7 @@ async function generateBirthChart(){
     APP.currentChart = result; updateChartSummaryToggle();
     $('#bcResult').classList.remove('hidden');
     $('#bcChartView').classList.remove('hidden');
-    const locNote = result.location ? `Location matched: ${result.location.displayName}.` : 'No city match found — used neutral location.';
+    const locNote = result.location ? `Location matched: ${result.location.displayName}.` : 'No city match found — so Rising and Midheaven will be off.';
     const tzNote = result.iana ? ` Timezone: ${result.iana} (daylight saving handled).` : '';
     $('#bcTimeNote').textContent = `Chart ID ${result.publicId}. ${locNote}${tzNote}`;
     $('#bcWheel').innerHTML = result.wheelSvg;
@@ -1308,7 +1308,7 @@ function initMoonWidget(){
 }
 function initTodayEnergy(){
   const energy = AstrologyEngine.todayEnergy(AstrologyEngine.getPlanetSet(new Date()));
-  $('#todayEnergyText').innerHTML = `<p><strong>${escapeHtml(energy.title)}</strong></p><p>${escapeHtml(energy.text)}</p><p class="install-note">Save this app to your home screen for a more app-like experience and offline access to your saved readings and favorites.</p>`;
+  $('#todayEnergyText').innerHTML = `<p><strong>${escapeHtml(energy.title)}</strong></p><p>${escapeHtml(energy.text)}</p><p class="install-note">Save this site to your home screen and your saved readings and favorites will be there even without a connection.</p>`;
 }
 
 const SEASON_THEME_VALUES = ['auto','imbolc','ostara','beltane','litha','lughnasadh','mabon','samhain','yule'];
@@ -1354,7 +1354,7 @@ function renderSeasonReference(){
   const year = new Date().getFullYear();
   const sky = AstrologyEngine.seasonInstants(year);
   const fmt = d => d.toLocaleString('en-US',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-  el.innerHTML = `<p><strong>${year} turning points, computed on this device:</strong></p>
+  el.innerHTML = `<p><strong>${year} turning points, worked out on this device:</strong></p>
     <p>Ostara · March equinox: ${escapeHtml(fmt(sky.marchEquinox))}<br>
     Litha · June solstice: ${escapeHtml(fmt(sky.juneSolstice))}<br>
     Mabon · September equinox: ${escapeHtml(fmt(sky.septemberEquinox))}<br>
@@ -1455,7 +1455,7 @@ function grimoireShell(title, subtitle, bodyContent){
   return `<!DOCTYPE html><html><head><title>${escapeHtml(title)}</title><base href="${escapeHtml(baseHref)}" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" /><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet"><style>
 body{background:#f8f4ec;color:#1b1720;font-family:'EB Garamond',serif;padding:24px}
 .no-print{margin:0 auto 18px;max-width:980px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.btn{padding:10px 16px;background:#fff;color:#1b1720;border:1px solid #7a6228;border-radius:6px;cursor:pointer}
+.btn{padding:10px 16px;background:#fff;color:#1b1720;border:1px solid #7a6228;border-radius:6px;cursor:pointer;text-align:center}
 .btn.active{background:#130d1e;color:#e8c97e;border-color:#c9a84c}
 .wrap{max-width:980px;margin:0 auto;background:#fffdf8;border:1px solid #d4c39a;padding:26px;box-shadow:0 10px 30px rgba(20,12,8,.08)}
 .grimoire-header{text-align:center;border-bottom:2px double #7a6228;padding-bottom:16px;margin-bottom:24px}
@@ -1521,7 +1521,7 @@ function grimoireBoardHtml(reading){
   return `<div class="grimoire-cards spread-${type}">${items}</div>`;
 }
 function readingPrintBody(){
-  if(!APP.currentReading) return `<div class="grimoire-reading-text"><p>No reading loaded.</p></div>`;
+  if(!APP.currentReading) return `<div class="grimoire-reading-text"><p>No reading open yet.</p></div>`;
   return `<div class="grimoire-reading-title">${escapeHtml(APP.currentReading.spread?.title || SPREAD_CONFIGS[APP.currentReading.spreadType]?.title || 'Reading')} · ${escapeHtml(readingIdentifier(APP.currentReading))}</div>${grimoireBoardHtml(APP.currentReading)}<div class="grimoire-reading-title">The Reading</div><div class="grimoire-reading-text">${APP.currentReading.interpretation || $('#readingText').innerHTML || ''}</div>`;
 }
 function fanPrintBody(){

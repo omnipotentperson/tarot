@@ -1,4 +1,4 @@
-const CACHE = 'the-decan-ledger-v11'; // bumped 2026-12-17: rooms, runes, ledger modules
+const CACHE = 'the-decan-ledger-v12'; // bumped 2026-12-17: mobile bar, plain visitor copy
 const MAX_RUNTIME_ENTRIES = 140; // core app only (no generated SEO pages precached) plus card images as viewed
 const ASSETS = [
   './', './styles.css', './veil.css', './app.js', './astrology.js', './veil-data.js',

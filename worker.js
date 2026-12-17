@@ -29,7 +29,7 @@ export default {
     const route = ROUTES[url.pathname];
     if (route) {
       const handler = route[request.method];
-      if (!handler) return Response.json({ error: 'Method not allowed.' }, { status: 405 });
+      if (!handler) return Response.json({ error: 'That request could not be read.' }, { status: 405 });
       return handler(request, env);
     }
     if (url.pathname.startsWith('/api/')) return Response.json({ error: 'Not found.' }, { status: 404 });

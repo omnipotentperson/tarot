@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="The Decan Ledger" />
   <meta property="og:title" content="The Decan Ledger — Tarot & Astrology" />
-  <meta property="og:description" content="An installable tarot and astrology app with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
+  <meta property="og:description" content="Tarot and astrology with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
   <meta property="og:type" content="website" />
   <!-- GATED: thedecanledger.com is registered (expires 2027-12-17;
        registrar not stated, Domain Guard not active) but DNS has
@@ -27,7 +27,7 @@
   <link rel="canonical" href="https://thedecanledger.com/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="The Decan Ledger — Tarot & Astrology" />
-  <meta name="twitter:description" content="An installable tarot and astrology app with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
+  <meta name="twitter:description" content="Tarot and astrology with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,7 +86,7 @@
   <main id="main-content">
     <div id="dataError" class="reading-panel hidden" role="alert" style="max-width:700px;margin:24px auto">
       <div class="reading-panel-title">✦ The deck could not be loaded</div>
-      <div class="reading-text"><p>The card and reference data did not arrive, so readings are paused rather than half-working. Check your connection and try again.</p></div>
+      <div class="reading-text"><p>The cards and reference library did not arrive, so readings are paused rather than half-working. Check your connection and try again.</p></div>
       <div class="result-actions"><button class="ghost-btn" id="dataRetryBtn" type="button">Retry</button></div>
     </div>
     <section class="section visible" id="today-room" aria-labelledby="today-room-title">
@@ -103,7 +103,7 @@
 
     <section class="section" id="grimoire-room" aria-labelledby="grimoire-room-title">
       <h1 class="section-title" id="grimoire-room-title">Grimoire</h1>
-      <p class="section-desc">Your journal, your patterns, your files. On this device unless you export them.</p>
+      <p class="section-desc">Your journal, your patterns, your files. On this device unless you download them.</p>
       <div id="grimoireRoomContent"></div>
     </section>
 
@@ -146,7 +146,7 @@
       <div class="chart-toggle">
         <label class="chart-toggle-label" for="chartSummaryToggle">
           <input type="checkbox" id="chartSummaryToggle" checked />
-          <span>Include my same-session chart summary in readings</span>
+          <span>Include the chart I just cast in readings</span>
         </label>
         <p class="meta-copy" id="chartSummaryState" aria-live="polite"></p>
       </div>
@@ -169,7 +169,7 @@
       <div id="readingTools"></div>
       <div id="historyPanel" class="reading-panel hidden">
         <div class="reading-panel-title">✦ Saved Readings</div>
-        <p class="meta-copy">Up to 200 readings, including AI text and journal notes, are saved only in this browser on this device. Nothing is stored on a server. Journaled readings are never pruned first — export your grimoire any time.</p>
+        <p class="meta-copy">Up to 200 readings, including AI text and journal notes, are saved only in this browser on this device. This site does not save them anywhere else. Readings with journal notes are never removed first — download a copy of your grimoire any time.</p>
         <div id="historyList"></div>
         <div class="result-actions"><button class="ghost-btn" id="clearHistoryBtn" type="button">Clear Saved Readings</button></div>
       </div>
@@ -201,7 +201,7 @@
 
     <section class="section" id="grimoire" aria-labelledby="grimoire-title">
       <h2 class="section-title" id="grimoire-title">Your Grimoire</h2>
-      <p class="section-desc">Everything you have saved, portable: a restorable file, plain Markdown, print, or an encrypted backup only your passphrase opens.</p>
+      <p class="section-desc">Everything you have saved, portable: a restorable file, a plain text file, print, or a locked backup only your passphrase opens.</p>
       <div id="grimoireContent"></div>
     </section>
 
@@ -405,7 +405,7 @@
 
     <section class="section" id="trust" aria-labelledby="trust-title">
       <h2 class="section-title" id="trust-title">How it works</h2>
-      <p class="section-desc">The math, the randomness, when AI is used, what is stored, and what nobody can promise.</p>
+      <p class="section-desc">The math, the randomness, when AI is used, what is saved, and what nobody can promise.</p>
       <div id="trustContent"></div>
     </section>
 
@@ -478,7 +478,7 @@
       <div class="result-actions">
         <button type="button" class="draw-btn" id="ageConfirmBtn">I am 18 or older</button>
       </div>
-      <p class="meta-copy">Remembered on this device only. No account, no ID, nothing sent anywhere.</p>
+      <p class="meta-copy">Remembered on this device only. No account, no identity check, nothing sent anywhere.</p>
       <div class="result-actions">
         <button type="button" class="ghost-btn" id="ageSafetyBtn">Support and safety</button>
       </div>

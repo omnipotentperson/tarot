@@ -52,7 +52,7 @@
   function dailyIndex(kind, count, date = new Date()){
     const key = `the-decan-ledger:${kind}:${localDateKey(date)}`;
     return { index: fnv1a(key) % count, key, method:
-      `FNV-1a hash of "${key}", divided by ${count}, remainder taken. Same for everyone on this local date; no account, no tracking, upright by design.` };
+      `Chosen from today\u2019s date alone, so the same date gives everyone the same ${kind === 'rune' ? 'rune' : 'card'} \u2014 the same for everyone, no account, no tracking, upright by design.` };
   }
 
   // --- Numerology (local, original notes) -------------------------------------
@@ -82,7 +82,7 @@
     const key = localDateKey(date);
     const r = reduceDigits(key.replace(/-/g,'').split('').map(Number));
     return { date:key, ...r, note:NUMBER_NOTES[r.value],
-      method:'Universal day: every digit of the local date added, then reduced to 1\u20139. A tradition, not a measurement.' };
+      method:'Universal day: every digit of today\u2019s date added, then reduced to 1\u20139. A tradition, not a measurement.' };
   }
   function personalDay(birthDate, date = new Date()){
     const m = String(birthDate||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -93,7 +93,7 @@
     const digits = parts.join('').split('').map(Number);
     const r = reduceDigits(digits);
     return { ...r, note:NUMBER_NOTES[r.value],
-      method:'Personal day: birth month and day plus today\u2019s full date, digits reduced to 1\u20139. Computed here and not stored.' };
+      method:'Personal day: birth month and day plus today\u2019s full date, digits reduced to 1\u20139. Worked out here and not saved.' };
   }
 
   // --- Elder Futhark ----------------------------------------------------------
@@ -212,7 +212,7 @@
       add('A plainer frame', 'What do I need to see clearly about this, and what helps?',
         'Optional. Your original question is fine as it is.');
     return { original, suggestions:suggestions.slice(0,3),
-      note:'Local rule-based suggestions, not AI. Your original words stay in the box unless you pick one.' };
+      note:'Suggestions made here by simple rules, not AI. Your original words stay in the box unless you pick one.' };
   }
   const SPREAD_RULES = [
     [/\b(choose|choice|decide|decision|either|option|path|stay or|leave or|accept)\b/i,'two-paths','You named a choice, so both paths get their own cards.'],
@@ -229,9 +229,9 @@
   ];
   function suggestSpread(text){
     const t = String(text || '');
-    for(const [re, spread, why] of SPREAD_RULES) if(re.test(t)) return { spread, why, method:'Local keyword rules, shown so you can disagree.' };
+    for(const [re, spread, why] of SPREAD_RULES) if(re.test(t)) return { spread, why, method:'Picked by simple word-matching here, and shown so you can disagree.' };
     return { spread:'situation', why:'No strong signal, so the plain three: situation, obstacle, advice.',
-      method:'Local keyword rules, shown so you can disagree.' };
+      method:'Picked by simple word-matching here, and shown so you can disagree.' };
   }
 
   // --- Mirror: local counting, math shown --------------------------------------
@@ -429,7 +429,7 @@
           if(diff(lo) < 0 && diff(hi) > 0){
             for(let i = 0; i < 50; i++){ const mid = (lo+hi)/2; if(diff(mid) < 0) lo = mid; else hi = mid; }
             date = new Date((lo+hi)/2);
-            method = 'Computed on this device from the Sun and Moon longitudes in the site ephemeris; expect it within roughly an hour, not observatory grade.';
+            method = 'Worked out on this device from the Sun and Moon longitudes in the site ephemeris; expect it within roughly an hour, not observatory grade.';
           }
         }
         if(date >= start && out.length < months*2)
@@ -440,7 +440,7 @@
   }
   function wheelEvents(year, seasonInstants){
     const sky = seasonInstants ? seasonInstants(year) : null;
-    const astro = 'Computed from the Sun\u2019s apparent longitude on this device, accurate to roughly ten minutes.';
+    const astro = 'Worked out from the Sun\u2019s apparent longitude on this device, accurate to roughly ten minutes.';
     const fixed = 'Fixed festival date, local day. Traditions vary; this is the common calendar date.';
     const rows = [
       ['Imbolc', new Date(year,1,1), true, fixed],
@@ -485,7 +485,7 @@
   }
   async function decryptVault(record, passphrase, cryptoLike){
     const c = cryptoLike || globalThis.crypto;
-    if(!record || record.kind !== 'the-decan-ledger-journal-vault') throw new Error('No journal vault found.');
+    if(!record || record.kind !== 'the-decan-ledger-journal-vault') throw new Error('No locked journal found.');
     const salt = unb64(record.salt);
     const key = await deriveVaultKey(passphrase, salt, c);
     let plain;

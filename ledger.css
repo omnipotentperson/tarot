@@ -241,13 +241,23 @@ header::after{width:min(560px,90vw);height:2px;margin:12px auto 0;
 .current-decan{margin-top:7px;font-size:.86rem}
 .season-banner{margin-top:6px;padding-top:0;font-size:.6rem}
 
-/* One compact utility row: theme, search, settings. No pill wall. */
-.top-utility{flex-wrap:nowrap;align-items:center;gap:7px;padding:10px 12px 0;overflow-x:auto;scrollbar-width:none}
-.top-utility::-webkit-scrollbar{display:none}
+/* Compact utility controls: theme, install (when the browser offers it),
+   search, settings. No pill wall, and never a hidden sideways scroll:
+   the old nowrap row with overflow-x:auto centred its overflow, so once
+   Install App appeared on a phone both ends were clipped and the left
+   end could not even be scrolled to. The bar wraps instead, so every
+   control stays on screen at any width or text size; the phone grid for
+   the four-control case is at the end of this file. */
+.top-utility{flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;padding:10px 12px 0;overflow:visible}
 .top-utility label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.top-utility .pill-select,.top-utility .mini-btn{min-height:44px;padding:7px 13px;flex:0 0 auto;
+.top-utility .pill-select,.top-utility .mini-btn{min-height:44px;padding:7px 13px;flex:0 1 auto;
+  min-width:0;max-width:100%;
   color:var(--ivory);border-color:rgba(61,107,102,.65);background:rgba(42,74,71,.34)}
-.top-utility .pill-select{max-width:122px;padding-right:30px}
+/* No width cap on the select: its own width is set by the longest season
+   name, and capping it truncated that name. */
+.top-utility .pill-select{padding-right:26px}
+/* A label that outgrows its pill wraps inside it rather than spilling. */
+.top-utility .mini-btn{line-height:1.25;overflow-wrap:anywhere}
 .top-utility .pill-select option{background:#14201e;color:var(--ivory)}
 nav{padding-top:14px}
 .section{padding-top:26px}
@@ -300,10 +310,39 @@ nav{padding-top:14px}
 }
 @media (max-width:360px){
   .top-utility{gap:5px;padding-left:8px;padding-right:8px}
-  .top-utility .pill-select{max-width:104px;padding-left:10px}
-  .top-utility .mini-btn{padding-left:9px;padding-right:9px;letter-spacing:.07em}
+  .top-utility .pill-select{padding-left:10px}
+  .top-utility .mini-btn{padding-left:8px;padding-right:8px;letter-spacing:.07em}
   .entry-line{font-size:.58rem;letter-spacing:.12em}
 }
 /* Iteration after screenshot review: tighten utility. */
 #grimoire-room .tool-row-card:first-child{box-shadow:inset 4px 0 0 var(--brand-oxblood),0 6px 18px rgba(0,0,0,.3)}
-@media (max-width:760px){.top-utility .pill-select{max-width:108px}.daily-card-art{width:122px}}
+@media (max-width:760px){.daily-card-art{width:122px}}
+
+/* Phone utility bar, 2026-12-17 (Eric's phone: the bar clipped as soon as
+   Install App appeared beside Auto / Search / Settings). With Install
+   showing, the four controls settle into a calm two-by-two grid in their
+   own order — theme and Install App, then Search and Settings — equal
+   widths, nothing hidden, nothing reordered, 44px targets kept. Without
+   Install the wrapping row above stays one compact row where it fits and
+   wraps where it does not. Larger text settings take the same grid and
+   simply grow the pills taller. Browsers without :has() keep the wrapping
+   row in every case, which still cannot clip. The logo and header are
+   untouched, so every room keeps the same full mark. */
+@media (max-width:560px){
+  .top-utility:has(#installBtn:not(.hidden)){display:grid;align-items:stretch;
+    grid-template-columns:repeat(2,minmax(0,1fr));max-width:480px;margin:0 auto}
+  .top-utility:has(#installBtn:not(.hidden)) .pill-select,
+  .top-utility:has(#installBtn:not(.hidden)) .mini-btn{width:100%}
+}
+
+/* Centered button wording, 2026-12-17 (Eric). Every simple button and
+   button-like link centers its words, including wrapped labels and the
+   theme select. Descriptive cards and reading-legend rows are not simple
+   buttons: their title-and-description text stays left-aligned to read. */
+button:not(.tool-row-card):not(.home-card):not(.legend-item-btn),
+.footer-links a,.support-links a{text-align:center}
+#mainNav .nav-btn{justify-content:center}
+.footer-links a,.support-links a{display:inline-flex;align-items:center;justify-content:center}
+.top-utility .pill-select{text-align:center;text-align-last:center;
+  padding-left:13px;padding-right:13px}
+.top-utility .pill-select option{text-align:center}

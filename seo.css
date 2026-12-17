@@ -33,3 +33,4 @@ footer{border-top:1px solid #4a3d63;color:#cbbfa5;font-size:.95rem;margin-top:2r
 @media (max-width:380px){body{font-size:1rem}header,main,footer{padding:.85rem}h1{font-size:1.65rem}th,td{padding:.45rem}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media print{body{background:#fff;color:#000}header nav,.draw button,.support{display:none}a,h1,h2{color:#000}}
+button{text-align:center}

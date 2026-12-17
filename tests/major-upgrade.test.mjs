@@ -330,7 +330,7 @@ assert.ok(!/streak|coins|limited time|act now|premium|upgrade now/i.test(
 for (const s of ['body.motion-off','body.text-larger','body.contrast-high','prefers-reduced-motion',
   'spread-custom','veilReveal','overflow-x:auto'])
   assert.ok(css.includes(s), s);
-assert.ok(sw.includes('the-decan-ledger-v11') && sw.includes('veil-features.js') && sw.includes('brand.js') && sw.includes('MAX_RUNTIME_ENTRIES'));
+assert.ok(sw.includes('the-decan-ledger-v12') && sw.includes('veil-features.js') && sw.includes('brand.js') && sw.includes('MAX_RUNTIME_ENTRIES'));
 assert.ok(app.includes('AI is the reading on success'));
 assert.ok(!html.includes('Up to 25 readings'));
 console.log('PASS technique, journal, contacts, physical decks, bounded clarifier/follow-ups, sky windows, grimoire+encryption, text-first data, builder, timing, server caps, ease/accessibility');

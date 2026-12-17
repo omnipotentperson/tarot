@@ -333,7 +333,7 @@
     return { age, waxing: age < synodic/2,
       nextFull: new Date(now.getTime() + toFull*86400000),
       nextNew: new Date(now.getTime() + toNew*86400000),
-      note:'Moon dates are computed estimates from the mean lunar cycle, good to about half a day.' };
+      note:'Moon dates are estimates worked out from the mean lunar cycle, good to about half a day.' };
   }
 
   // --- Card entry -----------------------------------------------------------
@@ -387,14 +387,14 @@
     if(positions.some(p=>!p)) errors.push('Every position needs a label.');
     const seen = new Set(), adjacency = [];
     for(const p of (Array.isArray(raw.adjacency) ? raw.adjacency : [])){
-      if(!Array.isArray(p) || p.length !== 2) { errors.push('Adjacency pairs must be two position numbers.'); continue; }
+      if(!Array.isArray(p) || p.length !== 2) { errors.push('Positions that touch must be named as two position numbers.'); continue; }
       const [i,j] = p.map(Number);
       if(!Number.isInteger(i) || !Number.isInteger(j) || i===j || i<0 || j<0 || i>=positions.length || j>=positions.length){
-        errors.push(`Adjacency pair ${JSON.stringify(p)} is outside the spread.`); continue; }
+        errors.push('A touching pair is outside the spread.'); continue; }
       const key = [Math.min(i,j),Math.max(i,j)].join('-');
       if(!seen.has(key)){ seen.add(key); adjacency.push([Math.min(i,j),Math.max(i,j)]); }
     }
-    if(adjacency.length > LIMITS.adjacencyPairs) errors.push(`At most ${LIMITS.adjacencyPairs} adjacency pairs.`);
+    if(adjacency.length > LIMITS.adjacencyPairs) errors.push(`At most ${LIMITS.adjacencyPairs} touching pairs.`);
     const columns = Math.min(5, Math.max(1, Math.trunc(Number(raw.columns)) || Math.min(4, positions.length || 1)));
     const id = /^[A-Za-z0-9_-]{1,64}$/.test(raw.id||'') ? raw.id : '';
     return errors.length ? { ok:false, errors:[...new Set(errors)] }
@@ -407,7 +407,7 @@
     return b64url(JSON.stringify({ v:1, ...rest }));
   }
   function spreadFromUrlParam(param){
-    try { const raw = JSON.parse(unb64url(param)); return raw?.v === 1 ? validateSpread(raw) : { ok:false, errors:['Unknown spread link version.'] }; }
+    try { const raw = JSON.parse(unb64url(param)); return raw?.v === 1 ? validateSpread(raw) : { ok:false, errors:['That spread link is in a form this site does not know.'] }; }
     catch { return { ok:false, errors:['That spread link could not be read.'] }; }
   }
   function parseAdjacency(text, count){
@@ -563,7 +563,7 @@
   // import cannot inject markup. Invalid items are skipped and counted.
   function validateGrimoire(raw){
     if(!raw || !['the-decan-ledger-grimoire','the-veil-grimoire'].includes(raw.format) || raw.version !== 1) // old name accepted forever
-      return { ok:false, errors:['This is not a Decan Ledger grimoire file (version 1).'] };
+      return { ok:false, errors:['This is not a Decan Ledger grimoire file.'] };
     const skipped = { readings:0, decks:0, spreads:0 };
     const readings = (Array.isArray(raw.readings)?raw.readings:[]).slice(0,LIMITS.readingsImport)
       .map(r => { const v = validateReading(r); if(!v) skipped.readings++; return v; }).filter(Boolean);
@@ -665,7 +665,7 @@
   }
   async function decryptText(fileText, passphrase){
     const raw = JSON.parse(fileText);
-    if(!['the-decan-ledger-grimoire-encrypted','the-veil-grimoire-encrypted'].includes(raw?.format) || raw.version !== 1) throw new Error('Not an encrypted grimoire backup.');
+    if(!['the-decan-ledger-grimoire-encrypted','the-veil-grimoire-encrypted'].includes(raw?.format) || raw.version !== 1) throw new Error('Not a locked grimoire backup.');
     const key = await deriveKey(passphrase || '', b64ToBytes(raw.salt));
     try {
       const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64ToBytes(raw.iv) }, key, b64ToBytes(raw.data));

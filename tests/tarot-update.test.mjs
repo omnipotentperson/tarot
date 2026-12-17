@@ -127,7 +127,7 @@ assert.equal((await call({kind:'chart',publicId:'VEIL-CHART1',ascendant:'Leo',mi
 
 // Static accessibility / headers / SEO checks.
 const html = read('index.html'), css = read('styles.css'), headers = read('_headers');
-for (const n of ['id="chartSummaryToggle" checked','Include my same-session chart summary','rel="canonical"','og:image','clearHistoryBtn','copyReadingBtn','deeperReadingBtn','dataError','seasonReference','aria-current'])
+for (const n of ['id="chartSummaryToggle" checked','Include the chart I just cast in readings','rel="canonical"','og:image','clearHistoryBtn','copyReadingBtn','deeperReadingBtn','dataError','seasonReference','aria-current'])
   assert.ok(html.includes(n), n);
 assert.ok(!html.includes('rising-link') && !read('app.js').includes('onclick='));
 assert.ok(css.includes('prefers-reduced-motion'));

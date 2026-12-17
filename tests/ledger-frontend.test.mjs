@@ -222,7 +222,7 @@ for (const link of ['https://cash.app/$toyz4me','https://venmo.com/u/whatsina_na
   assert.ok(html.indexOf(link) > html.indexOf('<footer>'), `support at bottom: ${link}`);
 for (const bit of ['December 17, 2026','1-800-799-7233','800-656-4673','741741','findahelpline.com','Quick exit','ledger.age18','/api/ai-allowance','10 readings a day','$0.25'])
   assert.ok(ledger.includes(bit), bit);
-assert.ok(sw.includes('the-decan-ledger-v11') && sw.includes('ledger-core.js') && sw.includes('ledger.css'));
+assert.ok(sw.includes('the-decan-ledger-v12') && sw.includes('ledger-core.js') && sw.includes('ledger.css'));
 assert.ok(!/contact@|hello@|support@thedecanledger/.test(html + ledger), 'no invented contact email');
 
 console.log('ledger-frontend: all assertions passed');

@@ -201,7 +201,7 @@ export function buildTarotPromptFromPayload(body){
   const dateLine = Number.isFinite(when.getTime()) && Math.abs(Date.now()-when.getTime()) < 7*86400000
     ? when.toISOString().slice(0,10) : new Date().toISOString().slice(0,10);
   const contextLines = [
-    `Reading date (UTC): ${dateLine}`,
+    `Reading date: ${dateLine}`,
     ctx.season ? `Seasonal theme: ${oneOf(ctx.season, SEASONS)}` : '',
     ctx.moonPhase ? `Current sky: ${oneOf(ctx.moonPhase, PHASES)}; Sun in ${oneOf(ctx.sunSign,SIGNS)}; Moon in ${oneOf(ctx.moonSign,SIGNS)}.` : '',
     chartSummaryLine(body.chart ?? null),
@@ -686,7 +686,7 @@ function transportError(request, env, json){
     if(origin !== own && !extra.includes(origin)) return Response.json({ error:'Forbidden.' }, { status:403 });
   }
   if(json && !String(header(request,'Content-Type') || '').toLowerCase().includes('application/json'))
-    return Response.json({ error:'Expected JSON.' }, { status:415 });
+    return Response.json({ error:'That request could not be read.' }, { status:415 });
   return null;
 }
 async function readBody(request, max){
@@ -714,7 +714,7 @@ export async function handleAiReading(request, env){
   const badTransport = transportError(request, env, true); if(badTransport) return badTransport;
   let body;
   try { body = await readBody(request, 24576); }
-  catch(e){ return Response.json({ error:e.message === 'too-large' ? 'Request too large.' : 'Bad request.' },
+  catch(e){ return Response.json({ error:e.message === 'too-large' ? 'That was too large to send.' : 'Bad request.' },
     { status:e.message === 'too-large' ? 413 : 400 }); }
   if(!body || typeof body !== 'object') return Response.json({ error:'Bad request.' }, { status:400 });
   const safety = classifySafetyText(freeTextOf(body));
@@ -757,7 +757,7 @@ export async function handleAiReading(request, env){
   if(!reserved.ok){
     if(reserved.reason === 'bounded')
       return Response.json({ error:'That reading already has its clarifier or follow-ups.' }, { status:409 });
-    return Response.json({ error:'Today\u2019s AI readings are used up. The local reading is complete on its own, and AI returns at the reset time.',
+    return Response.json({ error:'Today\u2019s AI readings are used up. The local reading is complete on its own, and more AI readings come when the daily limit resets.',
       code:'capped', allowance:reserved.allowance, fallback:true }, { status:429 });
   }
   let result;
@@ -767,7 +767,7 @@ export async function handleAiReading(request, env){
   } catch {
     const { allowance } = await store.call({ ...base, op:'reconcile', reserveMicro, actualMicro:0,
       outcome:'errors', refundVisitor:true });
-    return Response.json({ error:'AI service unavailable; the local reading stands.', code:'ai-unavailable',
+    return Response.json({ error:'AI is not answering right now; the local reading stands.', code:'ai-unavailable',
       fallback:true, allowance }, { status:502 });
   }
   const check = validateAiOutput(result.text, facts);
@@ -802,13 +802,13 @@ export async function handleAnalytics(request, env){
   const dim = ANALYTICS_EVENTS[body.event];
   const key = dim ? `${body.event}:${body[dim]}` : '';
   if(!dim || !validAnalyticsKey(key) || Object.keys(body).length !== 2)
-    return Response.json({ error:'Unknown event.' }, { status:400 });
+    return Response.json({ error:'That request could not be read.' }, { status:400 });
   const store = counterStore(env);
-  if(configGate(env, store)) return Response.json({ error:'Analytics not configured.', code:'not-configured' }, { status:503 });
+  if(configGate(env, store)) return Response.json({ error:'Not available.', code:'not-configured' }, { status:503 });
   const now = nowOf(env), day = dayOf(now);
   const result = await store.call({ op:'analytics', now, day, key, visitor:await visitorOf(request, env, day) });
   return result.ok ? Response.json({ ok:true }, { status:202 })
-    : Response.json({ error:'Too many events.', code:'capped' }, { status:429 });
+    : Response.json({ error:'Too many, too fast.', code:'capped' }, { status:429 });
 }
 function sameSecret(a, b){
   if(typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;

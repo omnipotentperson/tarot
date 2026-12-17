@@ -17,7 +17,7 @@
       settings:C.sanitizeSettings(raw.settings || {}), resume:raw.resume || {} };
   })();
   let selectedCut = null, openTool = '', journalSelected = '', importPending = null, builderMessage = '';
-  const saveStore = () => { try { saveJSON(STORE_KEY, store); } catch(e){ APP.storageWarning = 'This browser is out of local storage. Export your grimoire to keep everything safe.'; } };
+  const saveStore = () => { try { saveJSON(STORE_KEY, store); } catch(e){ APP.storageWarning = 'This browser has no room left to save in. Download a copy of your grimoire to keep everything safe.'; } };
   const settings = () => store.settings;
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2,8));
   const byName = name => APP.tarotDeck.find(c => c.name === name);
@@ -132,7 +132,7 @@
         <td>${esc(p.rule)}</td></tr>`).join('')}</tbody></table></div>
       <p>Net dignity by position: ${t.net.map((n,i)=>`${i+1} ${n>0?'+':''}${n}`).join(' · ')}. Positive cards are supported by their neighbours; negative ones are being argued with.</p>`
       : '<p>One card, or no touching positions defined, so there are no dignities to judge.</p>';
-    return `<p class="meta-copy">Deterministic technique, computed on this device. Traditions differ, so the conventions are yours to choose — the arithmetic is always shown.</p>
+    return `<p class="meta-copy">Technique worked out on this device, the same way every time. Traditions differ, so the conventions are yours to choose — the arithmetic is always shown.</p>
       <div class="form-grid tool-form">
         ${select('convDignity','Dignity scheme',[['golden-dawn','Golden Dawn (friendly / hostile)'],['simple-opposites','Simple opposites']],s.dignityScheme)}
         ${select('convCourts','Court cards in quintessence',[['exclude','Excluded'],['eleven','Page 11 – King 14'],['low','Page 1 – King 4']],s.courtValues)}
@@ -194,7 +194,7 @@
   function clarifierHtml(reading){
     const c = reading.clarifier, ups = reading.followUps || [];
     return `<p class="meta-copy">Bounded on purpose: one clarifier card and up to two follow-ups from a menu, per reading. No open-ended chat, no meter running.</p>
-      ${c ? `<p><strong>Clarifier for ${c.positionIndex+1}. ${esc(reading.positions[c.positionIndex])}:</strong> ${esc(c.card)}${c.reversed?' (reversed)':''} <span class="meta-copy">(${c.ai?'AI':'local'})</span></p>${paragraphsToHtml(c.text||'')}`
+      ${c ? `<p><strong>Clarifier for ${c.positionIndex+1}. ${esc(reading.positions[c.positionIndex])}:</strong> ${esc(c.card)}${c.reversed?' (reversed)':''} <span class="meta-copy">(${c.ai?'AI':'made here'})</span></p>${paragraphsToHtml(c.text||'')}`
         : `<div class="form-grid tool-form">
             ${select('clarPosition','Position to clarify',reading.positions.map((p,i)=>[String(i),`${i+1}. ${p} — ${reading.draws[i].card.name}`]),'0')}
             <div class="form-group"><label for="clarCard">Clarifier card <span class="meta-copy">(blank = draw from the remaining deck)</span></label>
@@ -202,7 +202,7 @@
             <div class="form-group"><label><input type="checkbox" id="clarReversed"> Entered card is reversed</label></div>
           </div><div class="result-actions"><button type="button" class="ghost-btn" id="drawClarifierBtn">Draw one clarifier</button></div>
           <p class="meta-copy" id="clarError" role="alert"></p>`}
-      ${ups.map(f=>`<h4>${esc(C.FOLLOW_UPS[f.type]||f.type)}</h4><p class="meta-copy">${f.ai?'AI':'Local'} answer</p>${paragraphsToHtml(f.text||'')}`).join('')}
+      ${ups.map(f=>`<h4>${esc(C.FOLLOW_UPS[f.type]||f.type)}</h4><p class="meta-copy">${f.ai?'AI answer':'Answer made here'}</p>${paragraphsToHtml(f.text||'')}`).join('')}
       ${ups.length < C.LIMITS.followUpsPerReading ? `<div class="form-grid tool-form">
           ${select('followUpType','One follow-up, from the menu',Object.entries(C.FOLLOW_UPS),'plain-language')}</div>
         <div class="result-actions"><button type="button" class="ghost-btn" id="askFollowUpBtn">Ask (${ups.length} of ${C.LIMITS.followUpsPerReading} used)</button></div>`
@@ -241,7 +241,7 @@
       <h3 class="reading-notes-title">Under the reading</h3>
       ${deck ? `<p class="meta-copy">Deck: <strong>${esc(deck.name)}</strong>${deck.interview?.length?` · interview — ${deck.interview.map(x=>`${esc(x.question)}: ${esc(x.card)}${x.reversed?' ↻':''}`).join(' · ')}`:''}</p>` : ''}
       ${APP.storageWarning ? `<p class="storage-warning" role="alert">${esc(APP.storageWarning)}</p>` : ''}
-      ${APP.readings.length >= C.LIMITS.readingsWarn ? `<p class="storage-warning">${APP.readings.length} readings saved on this device. A good moment to export your grimoire.</p>` : ''}
+      ${APP.readings.length >= C.LIMITS.readingsWarn ? `<p class="storage-warning">${APP.readings.length} readings saved on this device. A good moment to download a copy of your grimoire.</p>` : ''}
       ${tool('journal','✦ Journal this reading',journalQuickHtml(reading))}
       ${tool('technique','✦ Show your work — dignities, quintessence, shadow',techniqueHtml(reading))}
       ${tool('contacts','✦ Cards and sky — decans and contacts',contactHtml(reading))}
@@ -332,7 +332,7 @@
         <input id="setSignificator" list="cardNames" value="${esc(s.significator)}" placeholder="e.g. Queen of Cups" autocomplete="off"></div>
       ${check('setPause','Pause for my first impression before the interpretation',s.firstImpressionPause)}
       ${check('setTextFirst','Open the text-only reading by default',s.textFirst)}
-    </div><p class="meta-copy">Saved on this device. Your system reduced-motion setting is always respected.</p>`;
+    </div><p class="meta-copy">Saved on this device. Your device's reduced-motion setting is always respected.</p>`;
   }
   function bindSettings(){
     const map = { setText:'textSize', setContrast:'contrast', setMotion:'motion' };
@@ -417,7 +417,7 @@
           <div class="form-group"><label for="newDeckSig">Significator <span class="meta-copy">(optional)</span></label><input id="newDeckSig" list="cardNames" autocomplete="off"></div>
           <div class="form-group"><label for="newDeckNotes">Notes <span class="meta-copy">(private, never sent)</span></label><input id="newDeckNotes" maxlength="500"></div>
         </div>
-        <p class="meta-copy">Original decks get stable card IDs and an image-mapping field in the grimoire file, ready for artwork later. No art is uploaded or sent anywhere.</p>
+        <p class="meta-copy">Original decks keep the same name for each card in your grimoire file, with room to note artwork later. No art is uploaded or sent anywhere.</p>
         <div class="result-actions"><button type="button" class="ghost-btn" id="addDeckBtn">Save deck profile</button></div>
       </div></details>
       ${store.decks.length ? `<h3 class="reading-notes-title">Your decks</h3><div class="home-grid">${store.decks.map(x=>{
@@ -490,7 +490,7 @@
     if(!safetyBypass && window.Ledger?.safetyGate(d.intention, $('#physicalSafety'),
       () => readPhysical(chosen, true))) return;
     if(d.firstImpression.trim() && window.Ledger?.journalLocked())
-      return void (err.textContent = 'Your journal is locked. Unlock it first, or clear the first-impression note — it will not be saved in plain text.');
+      return void (err.textContent = 'Your journal is locked. Unlock it first, or clear the first-impression note — it will not be saved unlocked.');
     const draws = [], seen = new Set();
     for(let i=0;i<chosen.positions.length;i++){
       const raw = d.entries[i]?.card?.trim();
@@ -553,7 +553,7 @@
           <button type="button" class="mini-btn" data-window="turning">Season turning · 3 cards</button></div>
       </div>
       <h3 class="reading-notes-title">Exact turning points, your local time</h3>
-      <div class="table-wrap"><table class="veil-table"><caption>Computed from the Sun\u2019s apparent longitude, accurate to roughly ten minutes</caption>
+      <div class="table-wrap"><table class="veil-table"><caption>Worked out from the Sun\u2019s apparent longitude, accurate to roughly ten minutes</caption>
       <thead><tr><th>Turning point</th><th>When</th></tr></thead><tbody>
       ${nextTurning(now).slice(0,4).map(([label,d])=>`<tr><td><strong>${esc(label)}</strong></td><td>${esc(fmt(d))}</td></tr>`).join('')}
       </tbody></table></div>
@@ -564,9 +564,9 @@
         </tbody></table></div>
         <div class="result-actions"><button type="button" class="ghost-btn" data-window="transit">Reflect on the strongest transit · 3 cards</button></div>`
         : '<p>No major transit aspects within the usual orbs today. A quiet sky is also an answer.</p>')
-      : `<p>Cast a birth chart this session and your actual transit contacts appear here, by degree. Birth date, time, and city never leave this page.</p>
+      : `<p>Cast a birth chart and your actual transit contacts appear here, by degree. Birth date and time never leave this page.</p>
          <div class="result-actions"><button type="button" class="ghost-btn" data-go-today="birthchart">Cast my chart</button></div>`}
-      <p class="meta-copy">These are windows for reflection, computed from real positions. Nothing here promises an outcome or a date.</p>`;
+      <p class="meta-copy">These are windows for reflection, worked out from real positions. Nothing here promises an outcome or a date.</p>`;
     decorateTables(el);
     $$('[data-go-today]', el).forEach(b=>b.addEventListener('click',()=>go(b.dataset.goToday)));
     $$('[data-window]', el).forEach(b=>b.addEventListener('click',()=>{
@@ -607,7 +607,7 @@
     el.innerHTML = `
       <p class="meta-copy">${APP.readings.length} readings · ${due.length} ready to revisit · ${judged.length} outcomes judged. All of it only in this browser.</p>
       ${APP.storageWarning?`<p class="storage-warning" role="alert">${esc(APP.storageWarning)}</p>`:''}
-      ${window.Ledger?.journalLocked()?'<p class="storage-warning">Journal locked: exports made now contain readings without journal notes. Unlock first for a complete export.</p>':window.Ledger?.journalEncrypted()?'<p class="meta-copy">Journal unlocked: a plain JSON or Markdown export will contain your journal notes in plain text. The encrypted backup below will not.</p>':''}
+      ${window.Ledger?.journalLocked()?'<p class="storage-warning">Journal locked: copies downloaded now contain readings without journal notes. Unlock first for a complete copy.</p>':window.Ledger?.journalEncrypted()?'<p class="meta-copy">Journal unlocked: a restorable or plain text copy will contain your journal notes readable. The locked backup below will not.</p>':''}
       <div class="form-group"><label for="journalPick">Reading</label>
         <select id="journalPick">${APP.readings.map(r=>`<option value="${esc(r.id)}" ${r.id===selected.id?'selected':''}>${esc(fmtDate(r.createdAt))} · ${esc(r.spread?.title || SPREAD_CONFIGS[r.spreadType]?.title || 'Reading')}${r.intention?` · ${esc(r.intention.slice(0,60))}`:''}${due.includes(r)?' · revisit now':''}</option>`).join('')}</select></div>
       <div class="resume-panel">
@@ -690,7 +690,7 @@
       <div class="result-actions"><button type="button" class="ghost-btn" id="bAdd" ${d.positions.length>=C.LIMITS.spreadPositions?'disabled':''}>Add a position (${d.positions.length} of ${C.LIMITS.spreadPositions})</button></div>
       <div class="form-group"><label for="bAdjacency">Positions that touch <span class="meta-copy">(pairs like 1-2, 2-3 — used for elemental dignities)</span></label>
         <input id="bAdjacency" value="${esc(d.adjacencyText)}" placeholder="1-2, 2-3"></div>
-      <div class="tool-row" role="group" aria-label="Adjacency helpers">
+      <div class="tool-row" role="group" aria-label="Positions that touch, shortcuts">
         <button type="button" class="mini-btn" data-b-adj="chain">Chain</button>
         <button type="button" class="mini-btn" data-b-adj="centre">All touch the first</button>
         <button type="button" class="mini-btn" data-b-adj="none">None</button></div>
@@ -699,12 +699,12 @@
         <button type="button" class="draw-btn" id="bSave">Save spread</button>
         <button type="button" class="ghost-btn" id="bRead">Save and read with it</button>
         <button type="button" class="ghost-btn" id="bLink">Copy spread link</button>
-        <button type="button" class="ghost-btn" id="bJson">Download JSON</button>
+        <button type="button" class="ghost-btn" id="bJson">Download spread file</button>
         <button type="button" class="ghost-btn" id="bNew">Start over</button>
       </div>
       <details class="grimoire-details"><summary>✦ Bring a spread in</summary><div class="tool-body">
-        <div class="form-group"><label for="bImport">Paste a spread link or JSON</label>
-        <textarea id="bImport" placeholder="https://…#spread=… or {&quot;title&quot;: …}"></textarea></div>
+        <div class="form-group"><label for="bImport">Paste a spread link, or what is inside a spread file</label>
+        <textarea id="bImport" placeholder="Paste the link or the file contents here"></textarea></div>
         <div class="result-actions"><button type="button" class="ghost-btn" id="bImportBtn">Load it into the builder</button></div>
       </div></details>
       ${store.spreads.length?`<h3 class="reading-notes-title">Your spreads</h3><div class="home-grid">${store.spreads.map(s=>`
@@ -764,7 +764,7 @@
       const raw = $('#bImport').value.trim();
       let v;
       if(raw.includes('#spread=')) v = C.spreadFromUrlParam(raw.split('#spread=')[1]);
-      else { try { v = C.validateSpread(JSON.parse(raw)); } catch(e){ v={ok:false,errors:['That was not readable JSON or a spread link.']}; } }
+      else { try { v = C.validateSpread(JSON.parse(raw)); } catch(e){ v={ok:false,errors:['That was not a spread link or a readable spread file.']}; } }
       if(!v.ok) return void ($('#bError').textContent=v.errors.join(' '));
       loadBuilder(v.value, 'Spread loaded into the builder. Nothing is saved until you say so.');
     });
@@ -803,28 +803,28 @@
     const el = $('#grimoireContent'); if(!el) return;
     const p = importPending;
     el.innerHTML = `
-      <p class="meta-copy">${APP.readings.length} readings · ${store.decks.length} decks · ${store.spreads.length} spreads · ${Object.keys(APP.favorites.cards||{}).length} favorite cards. Stored only in this browser until you export.</p>
+      <p class="meta-copy">${APP.readings.length} readings · ${store.decks.length} decks · ${store.spreads.length} spreads · ${Object.keys(APP.favorites.cards||{}).length} favorite cards. Saved only in this browser until you download a copy. The restorable file is the one to bring back here; the plain text file is for reading anywhere.</p>
       ${APP.storageWarning?`<p class="storage-warning" role="alert">${esc(APP.storageWarning)}</p>`:''}
       <h3 class="reading-notes-title">Take it with you</h3>
       <div class="result-actions">
-        <button type="button" class="draw-btn" id="gJson">Restorable JSON</button>
-        <button type="button" class="ghost-btn" id="gMd">Markdown</button>
+        <button type="button" class="draw-btn" id="gJson">Restorable file</button>
+        <button type="button" class="ghost-btn" id="gMd">Plain text file</button>
         <button type="button" class="ghost-btn" id="gPrint">Print / PDF</button>
       </div>
-      <details class="grimoire-details"><summary>✦ Encrypted backup</summary><div class="tool-body">
-        <p class="meta-copy">AES-GCM with a key stretched from your passphrase (PBKDF2, 210,000 rounds), all on this device. There is no recovery: lose the passphrase and the backup stays shut.</p>
+      <details class="grimoire-details"><summary>✦ Locked backup</summary><div class="tool-body">
+        <p class="meta-copy">Locked with a passphrase only you know, all on this device. There is no way back in without it: lose the passphrase and the backup stays shut.</p>
         <div class="form-grid tool-form">
           <div class="form-group"><label for="gPass">Passphrase (8+ characters)</label><input type="password" id="gPass" autocomplete="new-password"></div>
           <div class="form-group"><label for="gPass2">Again</label><input type="password" id="gPass2" autocomplete="new-password"></div>
         </div>
-        <div class="result-actions"><button type="button" class="ghost-btn" id="gEncrypted">Download encrypted backup</button></div>
+        <div class="result-actions"><button type="button" class="ghost-btn" id="gEncrypted">Download locked backup</button></div>
         <p class="storage-warning" id="gEncError" role="alert"></p>
       </div></details>
       <h3 class="reading-notes-title">Bring one back</h3>
       <div class="form-grid tool-form">
-        <div class="form-group"><label for="gFile">Grimoire file (JSON or encrypted, up to 2 MB)</label>
+        <div class="form-group"><label for="gFile">Grimoire file (restorable or locked, up to 2 MB)</label>
           <input type="file" id="gFile" accept=".json,.veil,application/json,text/plain"></div>
-        <div class="form-group"><label for="gImportPass">Passphrase <span class="meta-copy">(encrypted files only)</span></label>
+        <div class="form-group"><label for="gImportPass">Passphrase <span class="meta-copy">(locked files only)</span></label>
           <input type="password" id="gImportPass" autocomplete="current-password"></div>
       </div>
       <p class="storage-warning" id="gError" role="alert"></p>
@@ -832,14 +832,14 @@
         <h4>Before anything changes</h4>
         <p>The file holds <strong>${p.value.readings.length} readings, ${p.value.decks.length} decks, ${p.value.spreads.length} spreads</strong>.
         Already here: ${p.conflicts.readings} readings, ${p.conflicts.decks} decks, ${p.conflicts.spreads} spreads.
-        ${p.skipped.readings+p.skipped.decks+p.skipped.spreads ? `Skipped as invalid: ${p.skipped.readings} readings, ${p.skipped.decks} decks, ${p.skipped.spreads} spreads.` : 'Everything in it validated cleanly.'}</p>
+        ${p.skipped.readings+p.skipped.decks+p.skipped.spreads ? `Left out because they could not be read: ${p.skipped.readings} readings, ${p.skipped.decks} decks, ${p.skipped.spreads} spreads.` : 'Everything in it read cleanly.'}</p>
         <fieldset><legend>When something already exists</legend>
           <label><input type="radio" name="gStrategy" value="keep-mine" checked> Keep mine</label>
-          <label><input type="radio" name="gStrategy" value="use-imported"> Use the imported copy</label>
+          <label><input type="radio" name="gStrategy" value="use-imported"> Use the copy from the file</label>
           <label><input type="radio" name="gStrategy" value="keep-both"> Keep both</label>
         </fieldset>
         <label><input type="checkbox" id="gSettings"> Also apply the file\u2019s display settings</label>
-        <div class="result-actions"><button type="button" class="draw-btn" id="gApply">Import</button>
+        <div class="result-actions"><button type="button" class="draw-btn" id="gApply">Bring it in</button>
         <button type="button" class="ghost-btn" id="gCancel">Cancel</button></div>
       </div>` : ''}
       <div id="grimoirePrint" class="hidden"></div>`;
@@ -865,7 +865,7 @@
     });
     $('#gFile').addEventListener('change', async e => {
       const file = e.target.files[0]; if(!file) return;
-      if(file.size > C.LIMITS.importBytes) return void ($('#gError').textContent='That file is over the 2 MB import cap.');
+      if(file.size > C.LIMITS.importBytes) return void ($('#gError').textContent='That file is over the 2 MB size limit.');
       try {
         let text = await file.text();
         if((text.includes('the-decan-ledger-grimoire-encrypted') || text.includes('the-veil-grimoire-encrypted'))) text = await C.decryptText(text, $('#gImportPass').value);
