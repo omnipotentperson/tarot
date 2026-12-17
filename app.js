@@ -1,3 +1,6 @@
+// The Decan Ledger. Storage keys keep their original "veil." names on
+// purpose: renaming them would orphan every saved reading and journal.
+// Old VEIL- reading IDs stay valid everywhere; new readings get LEDGER-.
 const STORAGE_KEYS = {
   readings: 'veil.readings',
   favorites: 'veil.favorites',
@@ -6,12 +9,22 @@ const STORAGE_KEYS = {
   printMode: 'veil.printMode'
 };
 const SPREAD_CONFIGS = {
-  single: { icon:'🌙', title:'Daily Card', n:1, positions:['Your card for today'], desc:'1 card · Daily guidance' },
-  three: { icon:'⚖️', title:'Three Card', n:3, positions:['Past','Present','Future'], desc:'3 cards · Past · Present · Future' },
-  celtic: { icon:'✛', title:'Celtic Cross', n:10, positions:['The Present','The Challenge','The Foundation','The Past','Possible Outcome','Near Future','Your Attitude','External Influences','Hopes and Fears','Final Outcome'], desc:'10 cards · Full reading' },
-  horseshoe: { icon:'🌟', title:'Horseshoe', n:7, positions:['Past Influences','Present Situation','Hidden Influences','Obstacles','External Influences','Best Course','Most Likely Outcome'], desc:'7 cards · Life overview' },
-  relationship: { icon:'🔮', title:'Relationship', n:6, positions:['You','Your Partner','The Connection','Strengths','Challenges','Potential'], desc:'6 cards · Partnership' },
-  yesno: { icon:'⚡', title:'Yes / No', n:5, positions:['The Situation','What Helps','What Hinders','Hidden Factor','Answer'], desc:'5 cards · Quick answer' }
+  single: { icon:'1', title:'Daily Card', n:1, positions:['Your card for today'], desc:'1 card · Daily guidance' },
+  three: { icon:'3', title:'Three Card', n:3, positions:['Past','Present','Future'], desc:'3 cards · Past · Present · Future' },
+  celtic: { icon:'10', title:'Celtic Cross', n:10, positions:['The Present','The Challenge','The Foundation','The Past','Possible Outcome','Near Future','Your Attitude','External Influences','Hopes and Fears','Final Outcome'], desc:'10 cards · Full reading' },
+  horseshoe: { icon:'7', title:'Horseshoe', n:7, positions:['Past Influences','Present Situation','Hidden Influences','Obstacles','External Influences','Best Course','Most Likely Outcome'], desc:'7 cards · Life overview' },
+  relationship: { icon:'6', title:'Relationship', n:6, positions:['You','Your Partner','The Connection','Strengths','Challenges','Potential'], desc:'6 cards · Partnership' },
+  yesno: { icon:'5', title:'Yes / No', n:5, positions:['The Situation','What Helps','What Hinders','Hidden Factor','Answer'], desc:'5 cards · Quick answer' },
+  situation: { icon:'3', title:'Situation', n:3, positions:['Situation', 'Obstacle', 'Advice'], desc:'3 cards · Situation · Obstacle · Advice' },
+  'two-paths': { icon:'6', title:'Two Paths', n:6, positions:['Where you stand', 'Path A', 'Likely result of Path A', 'Path B', 'Likely result of Path B', 'What decides it'], desc:'6 cards · A choice, both sides' },
+  work: { icon:'5', title:'Work', n:5, positions:['Your role', 'Strength', 'Friction', 'Support', 'Next step'], desc:'5 cards · Role · Friction · Support' },
+  self: { icon:'4', title:'Self', n:4, positions:['What I show', 'What I hide', 'What I need', 'What helps'], desc:'4 cards · Shown · Hidden · Needed' },
+  'moon-cycle': { icon:'4', title:'Moon Cycle', n:4, positions:['Beginning', 'Growing', 'Full light', 'Release'], desc:'4 cards · One lunar turn' },
+  'shadow-work': { icon:'4', title:'Shadow Work', n:4, positions:['Light', 'Shadow', 'Root', 'Integration'], desc:'4 cards · Light · Shadow · Root' },
+  week: { icon:'7', title:'The Week', n:7, positions:['Today', 'Day two', 'Day three', 'Day four', 'Day five', 'Day six', 'Day seven'], desc:'7 cards · Seven days' },
+  elements: { icon:'5', title:'Elements', n:5, positions:['Fire', 'Water', 'Air', 'Earth', 'Spirit'], desc:'5 cards · Fire · Water · Air · Earth · Spirit' },
+  wheel: { icon:'8', title:'Wheel of the Year', n:8, positions:['Imbolc', 'Ostara', 'Beltane', 'Litha', 'Lughnasadh', 'Mabon', 'Samhain', 'Yule'], desc:'8 cards · Eight festivals' },
+  creative: { icon:'4', title:'Creative', n:4, positions:['Seed', 'Block', 'Craft', 'Next make'], desc:'4 cards · Seed · Block · Craft' }
 };
 const APP = {
   data: null,
@@ -29,8 +42,49 @@ const APP = {
   deferredPrompt: null
 };
 
+// Four rooms. Every tool belongs to exactly one room, so the bottom nav
+// always tells the truth about where you are.
+const ROOM_OF = {
+  'today-room':'today-room', today:'today-room', astrology:'today-room',
+  'read-room':'read-room', draws:'read-room', physical:'read-room', fan:'read-room',
+  runes:'read-room', birthchart:'read-room', builder:'read-room', sigil:'read-room',
+  'grimoire-room':'grimoire-room', journal:'grimoire-room', grimoire:'grimoire-room',
+  mirror:'grimoire-room', favorites:'grimoire-room',
+  'learn-room':'learn-room', library:'learn-room', reference:'learn-room',
+  study:'learn-room', trust:'learn-room'
+};
+const SECTION_IDS = [...Object.keys(ROOM_OF), 'search','settings','safety'];
 function loadJSON(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 function saveJSON(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
+// Journal-era storage: up to 200 readings, and pruning never silently
+// eats a journal outcome. Oldest unjournaled readings go first; if the
+// browser still refuses (quota), the warning flag lets the interface ask
+// for an export instead of pretending everything saved. Rendered HTML is
+// not stored at all — readings recompose from structured cards.
+const MAX_STORED_READINGS = 200;
+function hasJournal(r){ const j=r?.journal; return Boolean((j && (j.firstImpression || j.countsAs || j.happened || j.revisitDate || j.outcome)) || globalThis.LedgerVault?.hasJournalId(r?.id)); }
+function persistReadings(){
+  let list = APP.readings;
+  while(list.length > MAX_STORED_READINGS){
+    let i = list.map((r,x)=>x).reverse().find(x => !hasJournal(list[x]));
+    if(i === undefined) break; // all journaled: keep them, quota handling below decides
+    list.splice(i,1);
+  }
+  APP.readings = list;
+  for(let attempt=0; attempt<40; attempt++){
+    try { // With the journal vault on, LedgerVault strips journal fields from
+      // this copy and re-encrypts them separately; memory keeps them.
+      saveJSON(STORAGE_KEYS.readings, globalThis.LedgerVault?.prepareReadings(list) ?? list.map(({interpretation, ...r}) => r));
+      APP.storageWarning=''; return true; }
+    catch(e){
+      let i = list.map((r,x)=>x).reverse().find(x => !hasJournal(list[x]));
+      if(i === undefined || list.length <= 1) break;
+      list.splice(i,1);
+    }
+  }
+  APP.storageWarning = 'This browser is out of local storage, so the newest changes may not be saved. Export your grimoire, then clear some old readings.';
+  return false;
+}
 function $(sel, root=document){ return root.querySelector(sel); }
 function $$(sel, root=document){ return Array.from(root.querySelectorAll(sel)); }
 function escapeHtml(str=''){ return String(str).replace(/[&<>\"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
@@ -46,13 +100,26 @@ function bindActivatable(el, fn){
   el.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); fn(e); } });
 }
 function slugify(s=''){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
-function sample(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-function shuffle(arr){ const copy=[...arr]; for(let i=copy.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [copy[i],copy[j]]=[copy[j],copy[i]]; } return copy; }
+// Draws use crypto.getRandomValues with rejection sampling (no modulo
+// bias). Math.random appears only if Web Crypto is missing entirely, and
+// the trust page says which source this browser actually has.
+function secureInt(max){
+  if(globalThis.LedgerCore) return LedgerCore.secureInt(max);
+  if(globalThis.crypto?.getRandomValues){
+    const limit = Math.floor(0x100000000/max)*max, buf = new Uint32Array(1); let x;
+    do { crypto.getRandomValues(buf); x = buf[0]; } while(x >= limit);
+    return x % max;
+  }
+  return Math.floor(Math.random()*max);
+}
+function drawnReversed(){ return secureInt(100) < 33; } // 33 in 100, stated in How it works
+function sample(arr){ return arr[secureInt(arr.length)]; }
+function shuffle(arr){ const copy=[...arr]; for(let i=copy.length-1;i>0;i--){ const j=secureInt(i+1); [copy[i],copy[j]]=[copy[j],copy[i]]; } return copy; }
 function sectionEl(id){ return document.getElementById(id); }
 function createReadingId(){
   const stamp = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).slice(2,6).toUpperCase();
-  return `VEIL-${stamp}-${rand}`;
+  const rand = Array.from({length:4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[secureInt(32)]).join('');
+  return `LEDGER-${stamp}-${rand}`; // server and client accept VEIL- and LEDGER-
 }
 function readingIdentifier(reading){
   if(!reading) return '';
@@ -90,12 +157,15 @@ async function init(){
   initMoonWidget();
   renderSeasonReference();
   if(!maybeHandleSharedReading()) openSectionFromHash();
+  window.VeilFeatures?.init();
+  window.Ledger?.init();
   registerServiceWorker();
   buildInitialFan();
 }
 function openSectionFromHash(){
   const id = location.hash.replace('#','');
-  if(['draws','fan','library','astrology','birthchart','reference','sigil','favorites'].includes(id)) showSection(id, $(`[data-section="${id}"]`), false);
+  const target = id === 'home' ? 'today-room' : id; // old bookmarks land in Today
+  if(SECTION_IDS.includes(target)) showSection(target, null, false);
 }
 
 async function loadCardImageMap(){
@@ -225,7 +295,8 @@ function bindEvents(){
   $('#cardModal').addEventListener('click', e => { if(e.target.id==='cardModal') closeModals(); });
   $('#refModal').addEventListener('click', e => { if(e.target.id==='refModal') closeModals(); });
   $('#copyReadingBtn')?.addEventListener('click', copyReading);
-  $('#deeperReadingBtn')?.addEventListener('click', regenerateDeeperReading);
+  $('#deeperReadingBtn')?.addEventListener('click', () => regenerateDeeperReading('deeper'));
+  $('#simplerReadingBtn')?.addEventListener('click', () => regenerateDeeperReading('simpler'));
   $('#clearHistoryBtn')?.addEventListener('click', clearHistory);
   $('#chartSummaryToggle')?.addEventListener('change', updateChartSummaryToggle);
   document.addEventListener('keydown', handleModalKeys);
@@ -236,28 +307,55 @@ function bindEvents(){
 }
 
 function showSection(id, btn, updateHash=true){
+  if(id === 'home') id = 'today-room';
+  if(!sectionEl(id)) return;
   $$('.section').forEach(s => s.classList.toggle('visible', s.id===id));
+  const room = ROOM_OF[id] || '';
+  // Visual only: lets the header shrink to a wordmark row outside Today.
+  document.body.classList.remove('room-today-room','room-read-room','room-grimoire-room','room-learn-room');
+  if(room) document.body.classList.add(`room-${room}`);
   $$('.nav-btn').forEach(b => {
-    const on = b===btn || b.dataset.section===id;
+    const on = b.dataset.section === room;
     b.classList.toggle('active', on);
     if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
   if(updateHash && !location.hash.startsWith('#reading=')) history.replaceState(null,'',`#${id}`);
   if(id === 'fan' && !$('#fanWrapper').children.length) buildInitialFan();
+  window.VeilFeatures?.onSection(id);
+  window.Ledger?.onSection(id);
   sectionEl(id).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'});
 }
 
 function renderSpreadCards(){
-  $('#spreadGrid').innerHTML = Object.entries(SPREAD_CONFIGS).map(([key, cfg]) => `
-    <button class="spread-card ${key===APP.currentSpread?'selected':''}" type="button" data-spread="${key}">
-      <span class="spread-icon">${cfg.icon}</span>
+  // Anti-clutter: three plain choices up front, the full quality set in
+  // one closed disclosure, grouped. Sixteen equal buttons is a wall.
+  const featured = ['single','three','celtic'];
+  const groups = [
+    ['Everyday', ['situation','work','creative','yesno','horseshoe']],
+    ['Decisions and people', ['two-paths','relationship']],
+    ['Inner work', ['self','shadow-work','elements']],
+    ['Cycles', ['moon-cycle','week','wheel']]
+  ];
+  const btn = key => { const cfg = SPREAD_CONFIGS[key]; return `
+    <button class="spread-card ${key===APP.currentSpread?'selected':''}" type="button" data-spread="${key}" aria-pressed="${String(key===APP.currentSpread)}">
+      <span class="spread-icon" aria-hidden="true">${cfg.icon}</span>
       <span class="spread-name">${cfg.title}</span>
       <span class="spread-count">${cfg.desc}</span>
-    </button>`).join('');
-  $$('#spreadGrid .spread-card').forEach(btn => btn.addEventListener('click', ()=>{
-    APP.currentSpread = btn.dataset.spread;
-    $$('#spreadGrid .spread-card').forEach(b=>b.classList.toggle('selected', b===btn));
-    updateRelationshipTools();
+    </button>`; };
+  const moreOpen = !featured.includes(APP.currentSpread) && APP.currentSpread !== 'custom';
+  $('#spreadGrid').innerHTML = `
+    <div class="spread-grid featured-spreads">${featured.map(btn).join('')}</div>
+    <details class="grimoire-details more-spreads" id="moreSpreads" ${moreOpen?'open':''}>
+      <summary>More spreads · ${Object.keys(SPREAD_CONFIGS).length - featured.length} more, grouped</summary>
+      <div class="tool-body">${groups.map(([label, keys]) => `
+        <h3 class="reading-notes-title">${label}</h3>
+        <div class="spread-grid">${keys.map(btn).join('')}</div>`).join('')}
+      </div>
+    </details>`;
+  $$('#spreadGrid .spread-card').forEach(b => b.addEventListener('click', ()=>{
+    APP.currentSpread = b.dataset.spread; APP.currentCustomSpread = null;
+    renderSpreadCards(); updateRelationshipTools();
+    window.VeilFeatures?.renderCustomSpreads();
   }));
   updateRelationshipTools();
 }
@@ -265,14 +363,55 @@ function updateRelationshipTools(){
   $('#relationshipTools')?.classList.toggle('hidden', APP.currentSpread !== 'relationship');
 }
 
-function buildCardMarkup(draw, position=''){
-  return `<div class="tarot-card-wrap">
-    ${position ? `<div class="meta-copy" style="margin-bottom:6px;font-family:Cinzel,serif;letter-spacing:.15em;text-transform:uppercase">${escapeHtml(position)}</div>`:''}
-    <div class="tarot-card-inner ${draw.reversed ? 'reversed' : ''}" role="button" tabindex="0" aria-label="${escapeHtml(draw.card.name)}" data-card-name="${escapeHtml(draw.card.name)}">
-      <div class="card-img-wrap">${safeImageUrl(draw.card.image) ? `<img src="${escapeHtml(safeImageUrl(draw.card.image))}" alt="${escapeHtml(draw.card.name)}" loading="lazy" decoding="async" width="114" height="190" />` : `<span class="card-no-img">✧</span>`}</div>
-      <div class="card-name-tag">${escapeHtml(draw.card.name)}${draw.reversed ? `<span class="reversed-tag">Reversed</span>`:''}</div>
+function buildCardMarkup(draw, position='', index=0, total=1){
+  // Artwork comes only from the card data / image mapping (draw.card.image);
+  // no deck filenames or dimensions are baked in here, so another deck can
+  // supply its own mapping plus the --card-aspect / --card-fit CSS variables.
+  const label = `${position ? position + ': ' : ''}${draw.card.name}${draw.reversed ? ', reversed' : ''}. Open card details`;
+  return `<div class="tarot-card-wrap pos-${index+1}" style="--i:${index}" data-position="${escapeHtml(position)}">
+    ${position ? `<div class="card-position">${escapeHtml(position)}</div>`:''}
+    <div class="tarot-card-inner ${draw.reversed ? 'reversed' : ''}" role="button" tabindex="0" aria-label="${escapeHtml(label)}" data-card-name="${escapeHtml(draw.card.name)}">
+      ${total > 1 ? `<span class="card-number" aria-hidden="true">${index+1}</span>` : ''}
+      <div class="card-img-wrap">${safeImageUrl(draw.card.image) ? `<img src="${escapeHtml(safeImageUrl(draw.card.image))}" alt="" loading="lazy" decoding="async" />` : `<span class="card-no-img" aria-hidden="true">✧</span>`}</div>
+      <div class="card-name-tag">${escapeHtml(draw.card.name)}${draw.reversed ? `<span class="reversed-tag">↻ Reversed</span>`:''}</div>
     </div>
   </div>`;
+}
+
+// One board renderer for every spread, saved reading, shared link, and the
+// fan reveal. DOM order is always position order (reading and keyboard
+// order stay 1..n); CSS grid areas in styles.css give each spread its
+// shape. The numbered legend carries position + card names at phone sizes
+// where dense boards show artwork and numbers only, and the Board/List
+// toggle reflows the same DOM into a plain sequence.
+function boardSpreadType(spreadType){ return spreadType === 'custom' ? 'custom' : SPREAD_CONFIGS[spreadType] ? spreadType : 'single'; }
+function spreadBoardHtml(spreadType, draws, positions, spread=null){
+  const type = boardSpreadType(spreadType);
+  const cards = draws.map((draw,i) => buildCardMarkup(draw, positions[i] || `Card ${i+1}`, i, draws.length)).join('');
+  const cols = type === 'custom' ? ` style="--custom-cols:${Math.min(5,Math.max(1,Math.trunc(spread?.columns)||Math.min(4,draws.length||1)))}"` : '';
+  if(draws.length < 2) return `<div class="spread-board spread-${type}"${cols}>${cards}</div>`;
+  const legend = draws.map((draw,i) => `<li><button type="button" class="legend-item-btn" data-legend-index="${i}"><span class="card-number legend-number" aria-hidden="true">${i+1}</span><span><strong>${escapeHtml(positions[i] || `Card ${i+1}`)}</strong> — ${escapeHtml(draw.card.name)}${draw.reversed ? ' <span class="reversed-tag legend-reversed">↻ Reversed</span>' : ''}</span></button></li>`).join('');
+  return `<div class="spread-view-toggle" role="group" aria-label="Spread view">
+      <button type="button" class="mini-btn" data-spread-view="board" aria-pressed="true">Board</button>
+      <button type="button" class="mini-btn" data-spread-view="list" aria-pressed="false">List</button>
+    </div>
+    <div class="spread-board spread-${type}"${cols}>${cards}</div>
+    <ol class="spread-legend legend-${type}" aria-label="Card positions">${legend}</ol>`;
+}
+function renderSpreadBoard(container, spreadType, draws, positions, spread=null){
+  container.innerHTML = spreadBoardHtml(spreadType, draws, positions, spread);
+  bindRenderedCards(container, draws);
+  $$('[data-legend-index]', container).forEach(btn => btn.addEventListener('click', () => {
+    const i = Number(btn.dataset.legendIndex);
+    openCardModal(draws[i].card, { position: positions[i], reversed: draws[i].reversed });
+  }));
+  const board = $('.spread-board', container);
+  $$('[data-spread-view]', container).forEach(btn => btn.addEventListener('click', () => {
+    const list = btn.dataset.spreadView === 'list';
+    board.classList.toggle('view-list', list);
+    container.classList.toggle('showing-list', list);
+    $$('[data-spread-view]', container).forEach(b => b.setAttribute('aria-pressed', String((b.dataset.spreadView === 'list') === list)));
+  }));
 }
 
 // --- Same-session chart summary toggle -----------------------------------
@@ -300,7 +439,7 @@ function updateChartSummaryToggle(){
   state.textContent = !has
     ? 'No chart cast this session yet, so readings use the cards and current sky only. Cast a chart first if you want it woven in.'
     : chartSummaryEnabled()
-      ? 'On: readings include your Sun, Moon, Rising, and current transit aspects. Never your birth date, time, or city.'
+      ? 'On: readings include your Sun, Moon, Rising, current transit aspects, and the degrees of planets that actually fall in a drawn card’s zodiac span. Never your birth date, time, or city.'
       : 'Off: your chart stays out of readings entirely.';
 }
 function chartSummarySentence(summary){
@@ -308,28 +447,48 @@ function chartSummarySentence(summary){
   return ` Your chart is part of the weather here — Sun in ${summary.sun}, Moon in ${summary.moon}${summary.rising ? `, Rising ${summary.rising}` : ''} — supporting context only; the drawn cards lead.`;
 }
 
-async function drawSpread(){
-  const cfg = SPREAD_CONFIGS[APP.currentSpread];
-  const deck = shuffle(APP.tarotDeck).slice(0, cfg.n).map(card => ({ card, reversed: Math.random() < 0.33 }));
+async function drawSpread(opts){
+  // Safety first, before any shuffle or AI: self-harm intent gets human
+  // resources and no reading; abuse gets resources first and a choice.
+  const safetyText = $('#intentionInput')?.value || '';
+  if(opts?.safetyBypass !== true && window.Ledger?.safetyGate(safetyText, $('#safetyNotice'),
+      () => drawSpread({ safetyBypass:true }))) return;
+  if(globalThis.LedgerCore?.classifySafety(safetyText).kind === 'none')
+    window.Ledger?.trackReading?.('reading_started', { spreadType:APP.currentSpread, intention:'' });
+  const custom = APP.currentSpread === 'custom' ? APP.currentCustomSpread : null;
+  const cfg = custom ? { n:custom.positions.length, positions:custom.positions, title:custom.title } : SPREAD_CONFIGS[APP.currentSpread];
+  if(!cfg) return;
+  await window.VeilFeatures?.shuffleRitual($('#cardsArea'));
+  let shuffled = shuffle(APP.tarotDeck);
+  const cut = window.VeilFeatures?.cutFraction();
+  if(cut){ const at = Math.floor(shuffled.length * cut); shuffled = [...shuffled.slice(at), ...shuffled.slice(0,at)]; }
+  const deck = shuffled.slice(0, cfg.n).map(card => ({ card, reversed: drawnReversed() }));
+  const base = shuffled[shuffled.length-1];
+  const shadow = base && !deck.some(d=>d.card===base) ? { card:base.name, reversed: drawnReversed() } : null;
   const intention = $('#intentionInput').value.trim();
   const relationshipContext = APP.currentSpread === 'relationship' ? collectRelationshipContext() : null;
-  $('#cardsArea').innerHTML = deck.map((draw, i) => buildCardMarkup(draw, cfg.positions[i])).join('');
-  bindRenderedCards($('#cardsArea'), deck);
+  renderSpreadBoard($('#cardsArea'), APP.currentSpread, deck, cfg.positions, custom);
   const publicId = createReadingId();
   const chartSummary = chartSummaryPayload();
-  const interpretation = createTarotReading(APP.currentSpread, deck, cfg.positions, intention, relationshipContext, publicId, chartSummary);
-  $('#readingText').innerHTML = interpretation;
   $('#readingPanel').classList.remove('hidden');
   $('#printReadingBtn').classList.remove('hidden');
   $('#shareReadingBtn').classList.remove('hidden');
   $('#copyReadingBtn')?.classList.remove('hidden');
-  $('#deeperReadingBtn')?.classList.remove('hidden');
-  APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: APP.currentSpread, positions: cfg.positions, draws: deck, intention, relationshipContext, chartSummary, interpretation };
+  $('#deeperReadingBtn')?.classList.remove('hidden'); $('#simplerReadingBtn')?.classList.remove('hidden'); window.Ledger?.onReadingReady?.();
+  APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: APP.currentSpread, spread: custom || null, positions: cfg.positions, draws: deck, intention, relationshipContext, chartSummary, shadow, source:'drawn', ...(window.VeilFeatures?.readingDefaults() || {}), interpretation: '' };
+  // Durable copy is the labelled local reading until AI text lands; the
+  // panel itself shows a calm pending state, never a template presented
+  // as final and then swapped out from under the reader.
+  APP.currentReading.interpretation = composeReadingHtml(APP.currentReading, 'local');
+  $('#readingText').innerHTML = composeReadingHtml(APP.currentReading, 'pending');
   APP.readings.unshift(APP.currentReading);
-  APP.readings = APP.readings.slice(0, 25);
-  saveJSON(STORAGE_KEYS.readings, APP.readings);
+  persistReadings();
   renderHistory();
-  enhanceTarotReading(APP.currentReading);
+  // Optional first-impression pause: your own words are captured before
+  // any AI text is requested, and the note is never sent to the server.
+  if(window.VeilFeatures?.shouldPause()) window.VeilFeatures.showFirstImpressionPause(APP.currentReading, () => enhanceTarotReading(APP.currentReading));
+  else enhanceTarotReading(APP.currentReading);
+  window.VeilFeatures?.onReadingShown(APP.currentReading);
 }
 
 function collectRelationshipContext(){
@@ -339,18 +498,37 @@ function collectRelationshipContext(){
   return { first, second };
 }
 
-function createTarotReading(spreadType, draws, positions, intention, relationshipContext=null, publicId='', chartSummary=null){
-  const idLine = publicId ? `<p><strong>Reading ID:</strong> ${escapeHtml(publicId)}</p>` : '';
-  const opener = intention ? `<p><strong>Intention:</strong> ${escapeHtml(intention)}</p>` : '';
-  const relationshipLine = relationshipContext ? relationshipContextSummary(relationshipContext) : '';
-  const parts = draws.map((d, i) => {
-    const pos = positions[i] || `Card ${i+1}`;
-    const meaning = d.reversed ? d.card.meaning_rev : d.card.meaning_up;
-    return `<p><strong>${escapeHtml(pos)} — ${escapeHtml(d.card.name)}${d.reversed ? ' (Reversed)' : ''}:</strong> ${escapeHtml(meaning)}</p>`;
-  }).join('');
-  const synthesis = tarotSynthesis(spreadType, draws, intention, relationshipContext, positions, chartSummary);
-  return `${idLine}${opener}${relationshipLine}${paragraphsToHtml(synthesis)}<p><strong>Card notes:</strong></p>${parts}`;
+// Reading presentation, one composer for fresh, saved, shared, fan, and
+// print readings. States: 'pending' (cards visible, calm wait, no template),
+// 'ai' (AI text IS the reading; patterns and card notes follow it), and
+// 'local' (the on-device synthesis, plainly labelled as the fallback).
+// Stored HTML from older versions is never trusted or re-shown: saved and
+// shared readings are recomposed from their structured cards + aiText.
+function composeReadingHtml(reading, state='local', note=''){
+  const spreadType = reading.spreadType === 'fan' ? 'single' : boardSpreadType(reading.spreadType);
+  const draws = reading.draws || [];
+  const positions = (reading.positions && reading.positions.length === draws.length)
+    ? reading.positions : (SPREAD_CONFIGS[spreadType]?.positions || draws.map((d,i)=>`Card ${i+1}`));
+  const publicId = readingIdentifier(reading);
+  const header = `${publicId ? `<p><strong>Reading ID:</strong> ${escapeHtml(publicId)}</p>` : ''}`
+    + `${reading.intention && reading.spreadType !== 'fan' ? `<p><strong>Intention:</strong> ${escapeHtml(reading.intention)}</p>` : ''}`
+    + `${reading.relationshipContext ? relationshipContextSummary(reading.relationshipContext) : ''}`;
+  if(state === 'pending')
+    return `${header}<div class="reading-pending" role="status"><span class="pending-ornament" aria-hidden="true">✦</span><p>Reading the cards…</p><p class="meta-copy">Your spread is laid out above. The interpretation will appear here.</p></div>`;
+  const notes = `<section class="reading-notes"><h3 class="reading-notes-title">Card notes</h3>${draws.map((d,i) =>
+    `<p><strong>${escapeHtml(positions[i] || `Card ${i+1}`)} — ${escapeHtml(d.card.name)}${d.reversed ? ' (Reversed)' : ''}:</strong> ${escapeHtml(d.reversed ? d.card.meaning_rev : d.card.meaning_up)}</p>`).join('')}</section>`;
+  if(state === 'ai' && reading.aiText){
+    const patterns = draws.length > 1
+      ? `<section class="reading-notes"><h3 class="reading-notes-title">Patterns in the spread</h3>${spreadPatternFacts(draws).map(f=>`<p>${escapeHtml(f)}</p>`).join('')}</section>` : '';
+    return `${header}<div class="ai-reading main-reading">${paragraphsToHtml(reading.aiText)}</div>${patterns}${notes}`;
+  }
+  const synthesis = tarotSynthesis(spreadType, draws, reading.intention || '', reading.relationshipContext || null, positions, reading.chartSummary || null);
+  return `${header}<p class="reading-source">${escapeHtml(note || 'Local reading — woven on this device from the cards themselves, without AI.')}</p>${paragraphsToHtml(synthesis)}${notes}`;
 }
+function createTarotReading(spreadType, draws, positions, intention, relationshipContext=null, publicId='', chartSummary=null){
+  return composeReadingHtml({ spreadType, draws, positions, intention, relationshipContext, publicId, chartSummary }, 'local');
+}
+
 function relationshipContextSummary(context){
   const found = [context.first, context.second].filter(Boolean);
   return `<p><strong>Linked readings:</strong> ${found.map(reading => escapeHtml(readingIdentifier(reading))).join(' · ')}</p>`;
@@ -431,24 +609,38 @@ function tarotSynthesis(spreadType, draws, intention, relationshipContext=null, 
   ].join('\n\n');
 }
 async function enhanceTarotReading(reading){
-  $('#readingText').insertAdjacentHTML('beforeend', '<p class="meta-copy" id="aiReadingStatus">Consulting the deeper thread...</p>');
-  reading.baseInterpretation = reading.interpretation;
   const text = await requestAIText(tarotPayload(reading));
-  $('#aiReadingStatus')?.remove();
   if(APP.currentReading !== reading) return; // a newer draw owns the panel now
-  if(!text){
-    $('#readingText').insertAdjacentHTML('beforeend', '<p class="meta-copy">The deeper AI reading is unavailable right now; the integrated reading above is complete on its own.</p>');
+  // A self-harm safety response (client or server) means no reading about
+  // it is shown at all — the resources above are the whole answer, and the
+  // support copy is never saved as a reading. Abuse keeps the visitor's
+  // own choice: resources first, then the local reading they asked for.
+  if(APP.lastAiError?.code === 'safety' && APP.lastAiError.category === 'self-harm'){
+    $('#readingText').innerHTML = '<p class="reading-source">No reading was made about this. Please use the support resources above.</p>';
     return;
   }
-  reading.aiText = text;
-  reading.interpretation = `${reading.baseInterpretation}<div class="ai-reading"><p><strong>Deeper reading:</strong></p>${paragraphsToHtml(text)}</div>`;
+  if(text){ reading.aiText = text; reading.interpretation = composeReadingHtml(reading, 'ai'); }
+  else reading.interpretation = composeReadingHtml(reading, 'local', aiFallbackNote());
+  if(APP.lastAiError?.code !== 'safety') window.Ledger?.trackReading?.('reading_finished', reading);
   $('#readingText').innerHTML = reading.interpretation;
-  saveJSON(STORAGE_KEYS.readings, APP.readings);
+  persistReadings();
   renderHistory();
+  window.VeilFeatures?.onReadingShown(reading);
 }
 
 function structuredDraws(draws){ return draws.map(d => ({card:d.card.name, reversed:Boolean(d.reversed)})); }
+function aiFallbackNote(){
+  const e = APP.lastAiError || {};
+  if(e.code === 'capped') return 'Local reading — today\u2019s free AI allowance is used up, so this was woven on your device from the cards themselves. The full local reading is always free.';
+  if(e.code === 'bot-check') return 'Local reading — the AI service asked for a bot check that is not set up here yet, so this was woven on your device from the cards themselves.';
+  if(e.code === 'offline') return 'Local reading — AI needs a connection, so this was woven on your device from the cards themselves.';
+  if(e.code === 'safety') return 'Local reading — AI was not used for this question. The support resources above are human-written; this was woven on your device from the cards themselves.';
+  if(e.code === 'invalid-output') return 'Local reading — the AI text did not pass this site\u2019s checks against the cards actually drawn, so it was thrown away rather than shown, and this was woven on your device instead.';
+  if(e.code === 'ai-disabled') return 'Local reading — AI is switched off on the server right now, so this was woven on your device from the cards themselves. The full local reading is always free.';
+  return 'Local reading — the AI reading is unavailable right now, so this was woven on your device from the cards themselves.';
+}
 function tarotPayload(reading, deeper=false){
+  const depth = ['standard','simpler','deeper'].includes(deeper) ? deeper : deeper ? 'deeper' : 'standard';
   const when = reading.createdAt ? new Date(reading.createdAt) : new Date();
   const context = { season: seasonForDate(when)[1] };
   try {
@@ -463,7 +655,8 @@ function tarotPayload(reading, deeper=false){
         .map(item => ({spreadType:item.spreadType, publicId:readingIdentifier(item), intention:String(item.intention||'').slice(0,300), draws:structuredDraws(item.draws)}))
     : [];
   return {
-    kind:'tarot', deeper:Boolean(deeper),
+    kind:'tarot', deeper:depth === 'deeper', depth,
+    tone:['plain','gentle','direct','lyrical'].includes(window.Ledger?.tone?.()) ? window.Ledger.tone() : 'plain',
     spreadType: reading.spreadType === 'fan' ? 'fan' : reading.spreadType,
     publicId: readingIdentifier(reading), createdAt: reading.createdAt,
     intention: String(reading.intention || '').slice(0,500),
@@ -471,33 +664,70 @@ function tarotPayload(reading, deeper=false){
     // Snapshot taken at draw time, so flipping the toggle later does not
     // quietly rewrite what a saved reading was based on. A deeper pass
     // re-checks the toggle: off means no chart, even for an older reading.
-    chart: chartSummaryEnabled() ? (reading.chartSummary ?? chartSummaryPayload()) : null
+    chart: chartSummaryEnabled() ? (reading.chartSummary ?? chartSummaryPayload()) : null,
+    ...(window.VeilFeatures?.payloadExtras(reading) || {})
   };
 }
 async function requestAIText(payload){
+  APP.lastAiError = null;
+  // Defence in depth: a self-harm question is never sent to AI, whatever
+  // path built the payload. The visitor already saw resources at draw.
+  if(globalThis.LedgerCore?.classifySafety(payload?.intention || '').kind === 'crisis'){
+    APP.lastAiError = { code:'safety', category:'self-harm' }; return '';
+  }
+  if(typeof navigator !== 'undefined' && navigator.onLine === false){
+    APP.lastAiError = { code:'offline' }; window.Ledger?.onAiResult?.(); return '';
+  }
   try {
     const res = await fetch('/api/ai-reading', {
       method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)
     });
-    if(!res.ok) throw new Error('AI request failed');
-    const data = await res.json();
+    const data = typeof res.json === 'function' ? await res.json().catch(() => ({})) : {};
+    // Server safety (docs/server-gates.md): human-written support copy, no
+    // AI call was made. It is NEVER a reading: the text is not returned, so
+    // no caller can save it as aiText, a clarifier, or a follow-up. The
+    // local, date-stamped resources are shown instead, and nothing about
+    // this is counted anywhere.
+    if(data && data.safety === true){
+      APP.lastAiError = { code:'safety',
+        category:['self-harm','abuse'].includes(data.category) ? data.category : 'self-harm' };
+      window.Ledger?.showServerSafety?.(APP.lastAiError.category);
+      return '';
+    }
+    // Every fallback shape lands in the same place: capped or bot-check
+    // (429), invalid AI output thrown away server-side (200, empty
+    // content), provider down (502), AI not configured (503). Empty string
+    // means the complete local reading, with the reason named.
+    if(!res.ok || data?.fallback === true){
+      APP.lastAiError = { code:data?.code || (res.status === 429 ? 'capped' : 'unavailable'),
+        error:data?.error || '', allowance:data?.allowance || null,
+        turnstileRequired:Boolean(data?.turnstileRequired) };
+      window.Ledger?.trackFallback?.(APP.lastAiError.code);
+      window.Ledger?.onAiResult?.(APP.lastAiError);
+      return '';
+    }
+    window.Ledger?.onAiResult?.();
     return data.content?.[0]?.text || '';
-  } catch(e) { console.warn('AI reading unavailable', e); return ''; }
+  } catch(e) { console.warn('AI reading unavailable', e); APP.lastAiError = { code:'unavailable' }; return ''; }
 }
-async function regenerateDeeperReading(){
+async function regenerateDeeperReading(depth='deeper'){
   const reading = APP.currentReading;
-  const btn = $('#deeperReadingBtn');
+  const btn = depth === 'simpler' ? $('#simplerReadingBtn') : $('#deeperReadingBtn');
   if(!reading || btn?.disabled) return;
-  if(btn){ btn.disabled = true; btn.textContent = 'Reading deeper...'; }
-  const text = await requestAIText(tarotPayload(reading, true));
-  if(btn){ btn.disabled = false; btn.textContent = 'Regenerate Deeper Reading'; }
+  const original = btn?.textContent;
+  if(btn){ btn.disabled = true; btn.textContent = depth === 'simpler' ? 'Saying it plainly...' : 'Reading deeper...'; }
+  $('#aiReadingStatus')?.remove();
+  $('#readingText').insertAdjacentHTML('beforeend', `<p class="meta-copy" id="aiReadingStatus" role="status">${depth === 'simpler' ? 'Saying it more simply' : 'Reading deeper'}… the reading above stays until the new one is ready. Plain language is never paywalled.</p>`);
+  const text = await requestAIText(tarotPayload(reading, depth));
+  if(btn){ btn.disabled = false; btn.textContent = original; }
   if(APP.currentReading !== reading) return;
-  if(!text){ $('#readingText').insertAdjacentHTML('beforeend','<p class="meta-copy">The deeper AI reading is unavailable right now.</p>'); return; }
+  if(!text){ const st = $('#aiReadingStatus'); if(st) st.textContent = aiFallbackNote() + ' The reading above is unchanged.'; return; }
   reading.aiText = text;
-  reading.interpretation = `${reading.baseInterpretation || reading.interpretation}<div class="ai-reading"><p><strong>Deeper reading:</strong></p>${paragraphsToHtml(text)}</div>`;
+  reading.interpretation = composeReadingHtml(reading, 'ai');
   $('#readingText').innerHTML = reading.interpretation;
-  saveJSON(STORAGE_KEYS.readings, APP.readings); renderHistory();
+  persistReadings(); renderHistory(); window.VeilFeatures?.onReadingShown(reading);
 }
+
 async function copyReading(){
   const text = $('#readingText')?.innerText?.trim();
   if(!text) return;
@@ -506,7 +736,7 @@ async function copyReading(){
 }
 function clearHistory(){
   if(!confirm('Clear all saved readings from this browser?')) return;
-  APP.readings = []; saveJSON(STORAGE_KEYS.readings, APP.readings); renderHistory();
+  APP.readings = []; persistReadings(); renderHistory();
 }
 
 function paragraphsToHtml(text){
@@ -515,7 +745,7 @@ function paragraphsToHtml(text){
 
 function bindRenderedCards(root, deck){
   $$('.tarot-card-inner', root).forEach((el, idx) => {
-    const open = () => openCardModal(deck[idx].card);
+    const open = () => openCardModal(deck[idx].card, { position: el.closest('.tarot-card-wrap')?.dataset.position || '', reversed: deck[idx].reversed });
     el.addEventListener('click', open);
     el.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' ') { e.preventDefault(); open(); } });
   });
@@ -525,12 +755,22 @@ function buildInitialFan(){
   const deck = shuffle(APP.tarotDeck).slice(0, Math.min(APP.tarotDeck.length || 78, 78));
   const wrap = $('#fanWrapper');
   wrap.innerHTML = '';
-  const availW = Math.min(window.innerWidth - 48, wrap.parentElement?.clientWidth || window.innerWidth - 48, 800);
+  const availW = wrap.clientWidth || Math.min(window.innerWidth - 48, 800);
   const isMobile = window.matchMedia('(max-width: 720px)').matches;
   const cardW = isMobile ? 54 : 70;
   const n = deck.length;
-  const spreadW = Math.max(120, Math.min(availW - cardW - 16, (n - 1) * 17));
-  const angleSpan = Math.min(110, 36 + spreadW / 14);
+  const angleSpan = Math.min(110, 36 + Math.min(availW - cardW, (n - 1) * 17) / 14);
+  // A rotated end card swings its far top corner past its own box: with the
+  // transform origin below the card, that corner sits (cardW/2)*cos +
+  // originY*sin from the card centre, so it overhangs the box by the sweep
+  // below. Reserve it on both sides or the ends leave the screen. Card
+  // height follows the deck's --card-aspect, not a baked-in size.
+  const aspect = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-aspect')) || .6;
+  const cardH = cardW / aspect;
+  const originY = isMobile ? cardH * 1.2 : cardH; // transform-origin in styles.css
+  const half = angleSpan / 2 * Math.PI / 180;
+  const sweep = Math.max(0, (cardW / 2) * Math.cos(half) + originY * Math.sin(half) - cardW / 2);
+  const spreadW = Math.max(80, Math.min(availW - cardW - 2 * sweep - 4, (n - 1) * 17));
   deck.forEach((card, i) => {
     const t = n > 1 ? i / (n - 1) : 0.5;
     const x = (t - 0.5) * spreadW;
@@ -559,16 +799,14 @@ window.addEventListener('resize', () => {
   }, 300);
 });
 function revealFanCard(card){
-  const draw = { card, reversed: Math.random() < 0.33 };
-  $('#fanRevealArea').innerHTML = buildCardMarkup(draw, 'Chosen Card');
-  bindRenderedCards($('#fanRevealArea'), [draw]);
+  const draw = { card, reversed: drawnReversed() };
+  renderSpreadBoard($('#fanRevealArea'), 'single', [draw], ['Chosen Card']);
   const publicId = createReadingId();
   APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: 'fan', positions: ['Chosen Card'], draws: [draw], intention: 'Intuitive fan draw', chartSummary: chartSummaryPayload(), interpretation: '' };
-  APP.currentReading.interpretation = `<p><strong>Reading ID:</strong> ${escapeHtml(publicId)}</p><p><strong>${escapeHtml(card.name)}${draw.reversed?' (Reversed)':''}:</strong> ${escapeHtml(draw.reversed ? card.meaning_rev : card.meaning_up)}</p>${paragraphsToHtml(tarotSynthesis('single', [draw], 'Intuitive fan draw', null, ['Chosen Card'], APP.currentReading.chartSummary))}`;
-  $('#fanReadingText').innerHTML = APP.currentReading.interpretation;
+  APP.currentReading.interpretation = composeReadingHtml(APP.currentReading, 'local');
+  $('#fanReadingText').innerHTML = composeReadingHtml(APP.currentReading, 'pending');
   APP.readings.unshift(APP.currentReading);
-  APP.readings = APP.readings.slice(0, 25);
-  saveJSON(STORAGE_KEYS.readings, APP.readings);
+  persistReadings();
   renderHistory();
   enhanceFanReading(APP.currentReading);
   $('#fanReadingPanel').classList.remove('hidden');
@@ -577,11 +815,13 @@ function revealFanCard(card){
 
 async function enhanceFanReading(reading){
   const text = await requestAIText(tarotPayload(reading));
-  if(!text || APP.currentReading !== reading) return;
-  reading.aiText = text;
-  reading.interpretation = `${reading.interpretation}<div class="ai-reading"><p><strong>Expanded fan message:</strong></p>${paragraphsToHtml(text)}</div>`;
+  if(APP.currentReading !== reading) return;
+  if(text){ reading.aiText = text; reading.interpretation = composeReadingHtml(reading, 'ai'); }
+  else reading.interpretation = composeReadingHtml(reading, 'local',
+    'Local reading — the AI reading is unavailable right now, so this was woven on your device from the card itself.');
+  if(APP.lastAiError?.code !== 'safety') window.Ledger?.trackReading?.('reading_finished', reading);
   $('#fanReadingText').innerHTML = reading.interpretation;
-  saveJSON(STORAGE_KEYS.readings, APP.readings);
+  persistReadings(); renderHistory(); window.VeilFeatures?.onReadingShown(reading);
 }
 
 function renderLibrary(){
@@ -608,13 +848,26 @@ function renderLibrary(){
   bindFavoriteButtons($('#libGrid'));
 }
 
-function openCardModal(card){
+function openCardModal(card, context=null){
+  if(!card) return;
   $('#modalName').textContent = card.name;
   $('#modalBadges').innerHTML = `<span class="badge">${escapeHtml(card.arcana || card.suit)}</span>`;
   $('#modalDesc').textContent = card.desc || 'A tarot archetype.';
+  const longEl = $('#modalLong');
+  if(longEl) longEl.textContent = globalThis.VeilData?.LONG_DESCRIPTIONS[card.name] || '';
+  const depthEl = $('#modalDepth');
+  if(depthEl){
+    const C = globalThis.VeilCore, m = C?.meta(card.name), corr = C?.correspondence(card.name);
+    depthEl.innerHTML = m ? `<p><strong>Element:</strong> ${escapeHtml(m.element)}${m.arcana==='Major' ? ` · <strong>Number:</strong> ${m.number}` : ` · <strong>Suit:</strong> ${escapeHtml(m.suit)} · <strong>Rank:</strong> ${escapeHtml(m.rank)}`}</p>
+      ${corr ? `<p><strong>Correspondence:</strong> ${escapeHtml(corr.label)}${corr.ruler ? ` · ruler ${escapeHtml(corr.ruler)}` : ''}${corr.broad ? ' · broad quadrant, shown for reference and never used for contact claims' : ''}</p>` : ''}
+      <p class="meta-copy">Golden Dawn-style attributions, stated because traditions differ. Numbered cards 2–10 hold one 10° decan each.</p>` : '';
+  }
   $('#modalUpright').textContent = card.meaning_up;
   $('#modalReversed').textContent = card.meaning_rev;
-  $('#modalImg').innerHTML = safeImageUrl(card.image) ? `<img src="${escapeHtml(safeImageUrl(card.image))}" alt="${escapeHtml(card.name)}" />` : `<span class="card-no-img">✧</span>`;
+  const ctx = $('#modalContext');
+  if(ctx) ctx.textContent = context?.position ? `${context.position} · ${context.reversed ? 'Reversed' : 'Upright'}` : '';
+  $('#modalImg').classList.toggle('reversed-art', Boolean(context?.reversed));
+  $('#modalImg').innerHTML = safeImageUrl(card.image) ? `<img src="${escapeHtml(safeImageUrl(card.image))}" alt="${escapeHtml(card.name)}${context?.reversed ? ', reversed' : ''}" />` : `<span class="card-no-img">✧</span>`;
   openModal($('#cardModal'));
 }
 let __modalReturnFocus = null;
@@ -782,12 +1035,14 @@ async function generateBirthChart(){
       }).join('');
 
       $('#bcRisingWrap').classList.remove('hidden');
-      $('#bcAiText').innerHTML = planetsOnlyInterpretation(result.natal);
+      result._fallbackHtml = planetsOnlyInterpretation(result.natal);
+      $('#bcAiText').innerHTML = '<div class="reading-pending" role="status"><span class="pending-ornament" aria-hidden="true">\u2726</span><p>Reading your chart\u2026</p></div>';
       $('#bcTransitText').innerHTML = `<p><strong>Transit note:</strong> ${escapeHtml(result.transitSummary)}</p><p><strong>Today's energy:</strong> ${escapeHtml(result.today.text)}</p>${transitAspectList(result.aspects)}`;
       const sun = result.natal.find(p=>p.name==='Sun');
       const moon = result.natal.find(p=>p.name==='Moon');
       $('#bcDominants').innerHTML = `<span class="dominant-pill">Sun ${escapeHtml(sun.sign)}</span><span class="dominant-pill">Moon ${escapeHtml(moon.sign)}</span><span class="dominant-pill">Rising unknown</span>`;
       renderPlanetTable(result);
+      enhanceChartReading(result);
       return;
     }
     const result = await AstrologyEngine.generateChart({ dateStr, timeStr, city });
@@ -799,7 +1054,8 @@ async function generateBirthChart(){
     const tzNote = result.iana ? ` Timezone: ${result.iana} (daylight saving handled).` : '';
     $('#bcTimeNote').textContent = `Chart ID ${result.publicId}. ${locNote}${tzNote}`;
     $('#bcWheel').innerHTML = result.wheelSvg;
-    $('#bcAiText').innerHTML = result.interpretation;
+    result._fallbackHtml = result.interpretation;
+    $('#bcAiText').innerHTML = '<div class="reading-pending" role="status"><span class="pending-ornament" aria-hidden="true">\u2726</span><p>Reading your chart\u2026</p></div>';
     $('#bcTransitText').innerHTML = `<p><strong>Transit note:</strong> ${escapeHtml(result.transitSummary)}</p><p><strong>Today's energy:</strong> ${escapeHtml(result.today.text)}</p>${transitAspectList(result.aspects)}`;
     const sun = result.natal.find(p=>p.name==='Sun');
     const moon = result.natal.find(p=>p.name==='Moon');
@@ -836,14 +1092,19 @@ function renderPlanetTable(result){
 async function enhanceChartReading(result){
   const placements = list => list.map(x => ({name:x.name, sign:x.sign, degree:Math.round(x.degree*10)/10}));
   const text = await requestAIText({
-    kind:'chart', publicId: result.publicId,
-    ascendant: AstrologyEngine.signOf(result.ascLon).name,
-    midheaven: AstrologyEngine.signOf(result.mcLon).name,
+    kind:'chart', publicId: result.publicId, depth:'standard',
+    tone:['plain','gentle','direct','lyrical'].includes(window.Ledger?.tone?.()) ? window.Ledger.tone() : 'plain',
+    ascendant: result.ascLon == null ? null : AstrologyEngine.signOf(result.ascLon).name,
+    midheaven: result.mcLon == null ? null : AstrologyEngine.signOf(result.mcLon).name,
     natal: placements(result.natal), transits: placements(result.transits),
     aspects: (result.aspects || []).slice(0,8).map(x => ({transit:x.transit, aspect:x.aspect, natal:x.natal, orb:Math.round(x.orb*10)/10}))
   });
-  if(!text) return;
-  $('#bcAiText').innerHTML = `${result.interpretation}<div class="ai-reading"><p><strong>Unique chart reading:</strong></p>${paragraphsToHtml(text)}</div>`;
+  // Same rule as tarot: AI is the reading on success; the template is a
+  // plainly labelled fallback only, never shown first and swapped.
+  $('#bcAiText').innerHTML = text
+    ? `<div class="ai-reading main-reading">${paragraphsToHtml(text)}</div>`
+    : `<p class="reading-source">Local chart reading \u2014 the AI reading is unavailable right now, so this was woven on your device.</p>${result._fallbackHtml || result.interpretation || ''}`;
+  window.VeilFeatures?.onChartCast(result);
 }
 
 function renderReference(){
@@ -951,7 +1212,7 @@ function renderHistory(){
   $('#historyPanel').classList.toggle('hidden', !APP.readings.length);
   $('#historyList').innerHTML = APP.readings.map(item => `
     <article class="history-entry" data-reading-id="${escapeHtml(item.id)}" role="button" tabindex="0" aria-label="Open saved reading ${escapeHtml(readingIdentifier(item))}">
-      <div class="history-entry-spread">${SPREAD_CONFIGS[item.spreadType]?.title || 'Reading'}</div>
+      <div class="history-entry-spread">${escapeHtml(item.spread?.title || SPREAD_CONFIGS[item.spreadType]?.title || 'Reading')}</div>
       <div class="reading-id-pill">${escapeHtml(readingIdentifier(item))}</div>
       <div class="meta-copy">${new Date(item.createdAt).toLocaleString()}</div>
       <div class="ref-card-props">${escapeHtml(item.draws.map(d=>d.card.name).join(' · '))}</div>
@@ -962,18 +1223,22 @@ function renderHistory(){
 function loadSavedReading(id){
   const item = APP.readings.find(r => r.id === id); if(!item) return;
   APP.currentReading = item;
-  APP.currentSpread = item.spreadType;
+  // Fan readings have no spread button; single keeps Draw usable after load.
+  APP.currentSpread = boardSpreadType(item.spreadType); APP.currentCustomSpread = item.spread || APP.currentCustomSpread;
   renderSpreadCards();
   $('#intentionInput').value = item.intention || '';
-  $('#cardsArea').innerHTML = item.draws.map((draw,i)=>buildCardMarkup(draw, item.positions[i])).join('');
-  bindRenderedCards($('#cardsArea'), item.draws);
+  renderSpreadBoard($('#cardsArea'), item.spreadType, item.draws, item.positions || [], item.spread || null);
+  // Recompose from structured cards + aiText: pre-layout saved readings get
+  // the new presentation, and old stored HTML is never re-shown as-is.
+  item.interpretation = composeReadingHtml(item, item.aiText ? 'ai' : 'local');
   $('#readingText').innerHTML = item.interpretation;
   $('#readingPanel').classList.remove('hidden');
   $('#printReadingBtn').classList.remove('hidden');
   $('#shareReadingBtn').classList.remove('hidden');
   $('#copyReadingBtn')?.classList.remove('hidden');
-  $('#deeperReadingBtn')?.classList.remove('hidden');
+  $('#deeperReadingBtn')?.classList.remove('hidden'); $('#simplerReadingBtn')?.classList.remove('hidden'); window.Ledger?.onReadingReady?.();
   showSection('draws', $('[data-section="draws"]'));
+  window.VeilFeatures?.onReadingShown(item);
 }
 
 function shareReading(){
@@ -982,7 +1247,7 @@ function shareReading(){
   // Minimal, non-HTML payload: card names and plain text only. The opening
   // browser rebuilds everything from its own bundled deck.
   const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
-    v:2, spreadType:r.spreadType, publicId:readingIdentifier(r), createdAt:r.createdAt,
+    v:2, spreadType:r.spreadType, spread:r.spreadType==='custom' ? r.spread : null, publicId:readingIdentifier(r), createdAt:r.createdAt,
     intention:String(r.intention||'').slice(0,500), draws:structuredDraws(r.draws),
     aiText: r.aiText ? String(r.aiText).slice(0,6000) : ''
   }))));
@@ -993,7 +1258,10 @@ function shareReading(){
 function validatedSharedReading(raw){
   if(!raw || typeof raw !== 'object') return null;
   const spreadType = raw.spreadType === 'fan' ? 'single' : raw.spreadType;
-  const cfg = SPREAD_CONFIGS[spreadType];
+  const customV = spreadType === 'custom' ? globalThis.VeilCore?.validateSpread(raw.spread || {}) : null;
+  const cfg = spreadType === 'custom'
+    ? (customV?.ok ? { n:customV.value.positions.length, positions:customV.value.positions } : null)
+    : SPREAD_CONFIGS[spreadType];
   if(!cfg || !Array.isArray(raw.draws) || raw.draws.length !== cfg.n) return null;
   const seen = new Set(); const draws = [];
   for(const d of raw.draws){
@@ -1005,16 +1273,13 @@ function validatedSharedReading(raw){
     if(!card || seen.has(card.name)) return null;
     seen.add(card.name); draws.push({card, reversed: d.reversed === true});
   }
-  const publicId = /^VEIL-[A-Z0-9-]{4,24}$/.test(raw.publicId || '') ? raw.publicId : createReadingId();
+  const publicId = /^(VEIL|LEDGER)-[A-Z0-9-]{4,24}$/.test(raw.publicId || '') ? raw.publicId : createReadingId();
   const intention = String(raw.intention || '').slice(0,500);
   const reading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(),
-    spreadType, positions: cfg.positions, draws, intention, relationshipContext:null, chartSummary:null, interpretation:'' };
-  reading.baseInterpretation = createTarotReading(spreadType, draws, cfg.positions, intention, null, publicId, null);
-  reading.interpretation = reading.baseInterpretation;
-  if(typeof raw.aiText === 'string' && raw.aiText.trim()){
-    reading.aiText = raw.aiText.slice(0,6000);
-    reading.interpretation += `<div class="ai-reading"><p><strong>Deeper reading:</strong></p>${paragraphsToHtml(reading.aiText)}</div>`;
-  }
+    spreadType, spread: customV?.ok ? customV.value : null, positions: cfg.positions, draws, intention, relationshipContext:null, chartSummary:null, source:'shared', interpretation:'' };
+  if(typeof raw.aiText === 'string' && raw.aiText.trim()) reading.aiText = raw.aiText.slice(0,6000);
+  reading.interpretation = composeReadingHtml(reading, reading.aiText ? 'ai' : 'local',
+    'Local reading — this shared link carried no AI text, so this was woven on your device from the cards themselves.');
   return reading;
 }
 function maybeHandleSharedReading(){
@@ -1026,11 +1291,10 @@ function maybeHandleSharedReading(){
     APP.currentReading = reading;
     APP.currentSpread = reading.spreadType; renderSpreadCards();
     $('#intentionInput').value = reading.intention || '';
-    $('#cardsArea').innerHTML = reading.draws.map((draw,i)=>buildCardMarkup(draw, reading.positions[i])).join('');
-    bindRenderedCards($('#cardsArea'), reading.draws);
+    renderSpreadBoard($('#cardsArea'), reading.spreadType, reading.draws, reading.positions, reading.spread || null);
     $('#readingText').innerHTML = reading.interpretation;
     $('#readingPanel').classList.remove('hidden');
-    ['#printReadingBtn','#shareReadingBtn','#copyReadingBtn','#deeperReadingBtn'].forEach(s=>$(s)?.classList.remove('hidden'));
+    ['#printReadingBtn','#shareReadingBtn','#copyReadingBtn','#deeperReadingBtn','#simplerReadingBtn'].forEach(s=>$(s)?.classList.remove('hidden'));
     showSection('draws', $('[data-section="draws"]'), false);
     return true;
   } catch(e) { console.warn('Bad share hash', e); return false; }
@@ -1182,7 +1446,7 @@ function forgeSigil(){
 function downloadSigil(){
   const link = document.createElement('a');
   link.href = $('#sigilCanvas').toDataURL('image/png');
-  link.download = 'the-veil-sigil.png';
+  link.download = 'the-decan-ledger-sigil.png';
   link.click();
 }
 
@@ -1200,7 +1464,22 @@ body{background:#f8f4ec;color:#1b1720;font-family:'EB Garamond',serif;padding:24
 .g-date{font-size:10pt;color:#5f5662;font-style:italic;margin-top:6px}
 .grimoire-reading-title{font-family:'Cinzel',serif;font-size:9pt;letter-spacing:.2em;color:#7a6228;text-transform:uppercase;text-align:center;margin:18px 0 12px}
 .grimoire-reading-text{font-size:11pt;line-height:1.8;color:#1b1720}.grimoire-reading-text p{margin-bottom:.8em}
-.grimoire-cards{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-bottom:24px}.grimoire-card-item{text-align:center;width:110px}
+.grimoire-cards{display:grid;gap:10px;justify-content:center;margin:0 auto 24px;max-width:760px}.grimoire-card-item{text-align:center;min-width:0;position:relative}
+.g-number{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid #7a6228;border-radius:50%;font-family:'Cinzel',serif;font-size:8pt;margin-bottom:3px;background:#fffdf8}
+.grimoire-cards .pos-1{grid-area:p1}.grimoire-cards .pos-2{grid-area:p2}.grimoire-cards .pos-3{grid-area:p3}.grimoire-cards .pos-4{grid-area:p4}.grimoire-cards .pos-5{grid-area:p5}.grimoire-cards .pos-6{grid-area:p6}.grimoire-cards .pos-7{grid-area:p7}.grimoire-cards .pos-8{grid-area:p8}.grimoire-cards .pos-9{grid-area:p9}.grimoire-cards .pos-10{grid-area:p10}
+.grimoire-cards.spread-single{grid-template-columns:minmax(0,190px);grid-template-areas:"p1"}
+.grimoire-cards.spread-three{grid-template-columns:repeat(3,1fr);grid-template-areas:"p1 p2 p3"}
+.grimoire-cards.spread-celtic{grid-template-columns:1fr 1fr 1fr .3fr 1fr;grid-template-areas:". . . . p10" ". p5 . . p10" ". p5 . . p9" "p4 p1 p6 . p9" "p4 p1 p6 . p8" ". p3 . . p8" ". p3 . . p7" ". . . . p7"}
+.grimoire-cards.spread-celtic .pos-2{grid-area:p1;align-self:center;z-index:2;width:116%;margin-left:-8%;margin-top:78px}
+.grimoire-cards.spread-celtic .pos-2 .g-position{background:#fffdf8;display:inline-block;padding:1px 6px;border:1px solid #7a6228;border-radius:999px}
+.grimoire-cards.spread-celtic .g-card-box{min-height:88px}.grimoire-cards.spread-celtic .pos-2 .g-card-box{min-height:40px;background:#fffdf8}
+.grimoire-cards.spread-horseshoe{grid-template-columns:repeat(5,1fr);grid-template-areas:". p3 p4 p5 ." "p2 . . . p6" "p1 . . . p7"}
+.grimoire-cards.spread-relationship{grid-template-columns:repeat(3,1fr);max-width:560px;grid-template-areas:"p1 . p2" "p4 p3 p5" ". p6 ."}
+.grimoire-cards.spread-yesno{grid-template-columns:repeat(4,1fr);grid-template-areas:"p1 p2 p3 p4" ". p5 p5 ."}
+.grimoire-cards.spread-yesno .pos-5{justify-self:center;width:72%}
+.grimoire-cards{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.grimoire-cards.spread-custom,.grimoire-cards.spread-situation,.grimoire-cards.spread-two-paths,.grimoire-cards.spread-work,.grimoire-cards.spread-self,.grimoire-cards.spread-moon-cycle,.grimoire-cards.spread-shadow-work,.grimoire-cards.spread-week,.grimoire-cards.spread-elements,.grimoire-cards.spread-wheel,.grimoire-cards.spread-creative{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.grimoire-cards.spread-situation .grimoire-card-item,.grimoire-cards.spread-two-paths .grimoire-card-item,.grimoire-cards.spread-work .grimoire-card-item,.grimoire-cards.spread-self .grimoire-card-item,.grimoire-cards.spread-moon-cycle .grimoire-card-item,.grimoire-cards.spread-shadow-work .grimoire-card-item,.grimoire-cards.spread-week .grimoire-card-item,.grimoire-cards.spread-elements .grimoire-card-item,.grimoire-cards.spread-wheel .grimoire-card-item,.grimoire-cards.spread-creative .grimoire-card-item{grid-area:auto}
+.grimoire-reading-text .reading-notes{margin-top:16px}.grimoire-reading-text .reading-notes-title{font-family:'Cinzel',serif;font-size:9pt;letter-spacing:.2em;text-transform:uppercase;color:#7a6228}
+.grimoire-reading-text .reading-source{font-style:italic}
 .g-position{font-family:'Cinzel',serif;font-size:6.5pt;letter-spacing:.15em;color:#7a6228;text-transform:uppercase;margin-bottom:5px}
 .g-card-box{border:1px solid #7a6228;background:#fff8e8;border-radius:6px;padding:8px 6px;margin-bottom:6px;min-height:54px}
 .g-card-name{font-family:'Cinzel',serif;font-size:7pt;color:#2a2031;line-height:1.4}.g-card-orient{font-size:6pt;color:#7c2035;font-style:italic;margin-top:2px}
@@ -1210,7 +1489,7 @@ body{background:#f8f4ec;color:#1b1720;font-family:'EB Garamond',serif;padding:24
 .legend{display:flex;justify-content:center;gap:20px;margin:10px 0 14px;font-family:'Cinzel',serif;font-size:8pt;color:#1b1720}.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;border:1px solid #555}.dot.natal{background:#c9a84c}.dot.transit{background:#4ebec8}
 body.print-color{background:#0d0a12;color:#f5ede0}.print-color .wrap{background:#130d1e;border-color:#c9a84c}.print-color .g-title,.print-color .g-card-name{color:#e8c97e}.print-color .grimoire-reading-text,.print-color .legend{color:#f5ede0}.print-color .grimoire-panel,.print-color .g-card-box{background:#1a1226;border-color:#c9a84c}
 @media print{.no-print{display:none}body{padding:0;background:#fff!important;color:#111!important}.wrap{box-shadow:none;border-color:#777}.print-color{background:#0d0a12!important;color:#f5ede0!important}.print-color .wrap{background:#130d1e!important;color:#f5ede0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style></head><body class="print-ink"><div class="no-print"><button class="btn" id="printBtn">Print / Save PDF</button><button class="btn active" id="inkBtn">Ink-friendly</button><button class="btn" id="colorBtn">Full color</button><button class="btn" id="closePrintBtn">Close</button></div><div class="wrap"><div class="grimoire-header"><div class="g-title">The Veil</div><div class="g-subtitle">${escapeHtml(title)}</div><div class="g-date">${escapeHtml(subtitle)}</div></div>${bodyContent}<div class="grimoire-footer">The Veil · Tarot & Astrology · For personal reflection only</div></div></body></html>`;
+</style></head><body class="print-ink"><div class="no-print"><button class="btn" id="printBtn">Print / Save PDF</button><button class="btn active" id="inkBtn">Ink-friendly</button><button class="btn" id="colorBtn">Full color</button><button class="btn" id="closePrintBtn">Close</button></div><div class="wrap"><div class="grimoire-header"><div class="g-title">The Decan Ledger</div><div class="g-subtitle">${escapeHtml(title)}</div><div class="g-date">${escapeHtml(subtitle)}</div></div>${bodyContent}<div class="grimoire-footer">The Decan Ledger · Tarot & Astrology · For personal reflection only</div></div></body></html>`;
 }
 
 function libraryPrintBody(){
@@ -1232,14 +1511,24 @@ function astrologyPrintBody(){
       <div class="grimoire-reading-text">${$('#horoscopeText').innerHTML || '<p>No astrology report loaded.</p>'}</div>
     </div>`;
 }
+function grimoireBoardHtml(reading){
+  // Same spread class + pos-N areas as the on-screen board, text tiles so
+  // ink-friendly print stays ink-friendly. Number, position, name, and
+  // orientation are all upright; the Celtic Challenge crosses the Present.
+  const type = boardSpreadType(reading.spreadType);
+  const positions = reading.positions || SPREAD_CONFIGS[type]?.positions || reading.draws.map((d,i)=>`Card ${i+1}`);
+  const items = reading.draws.map((d,i) => `<div class="grimoire-card-item pos-${i+1}">${reading.draws.length>1?`<span class="g-number">${i+1}</span>`:''}<div class="g-position">${escapeHtml(positions[i] || '')}</div><div class="g-card-box"><div class="g-card-name">${escapeHtml(d.card.name)}</div>${d.reversed?'<div class="g-card-orient">↻ Reversed</div>':''}</div></div>`).join('');
+  return `<div class="grimoire-cards spread-${type}">${items}</div>`;
+}
 function readingPrintBody(){
   if(!APP.currentReading) return `<div class="grimoire-reading-text"><p>No reading loaded.</p></div>`;
-  const cardsHtml = APP.currentReading.draws.map((d,i) => `<div class="grimoire-card-item"><div class="g-position">${escapeHtml(APP.currentReading.positions[i] || '')}</div><div class="g-card-box"><div class="g-card-name">${escapeHtml(d.card.name)}</div>${d.reversed?'<div class="g-card-orient">Reversed</div>':''}</div></div>`).join('');
-  return `<div class="grimoire-reading-title">${escapeHtml(SPREAD_CONFIGS[APP.currentReading.spreadType]?.title || 'Reading')} · ${escapeHtml(readingIdentifier(APP.currentReading))}</div><div class="grimoire-cards">${cardsHtml}</div><div class="grimoire-reading-title">The Reading</div><div class="grimoire-reading-text">${$('#readingText').innerHTML || ''}</div>`;
+  return `<div class="grimoire-reading-title">${escapeHtml(APP.currentReading.spread?.title || SPREAD_CONFIGS[APP.currentReading.spreadType]?.title || 'Reading')} · ${escapeHtml(readingIdentifier(APP.currentReading))}</div>${grimoireBoardHtml(APP.currentReading)}<div class="grimoire-reading-title">The Reading</div><div class="grimoire-reading-text">${APP.currentReading.interpretation || $('#readingText').innerHTML || ''}</div>`;
 }
 function fanPrintBody(){
-  return `<div class="grimoire-reading-title">Fan Draw</div><div class="grimoire-reading-text">${$('#fanRevealArea').innerHTML || ''}${$('#fanReadingText').innerHTML || ''}</div>`;
+  if(!APP.currentReading) return `<div class="grimoire-reading-title">Fan Draw</div><div class="grimoire-reading-text"><p>No card drawn yet.</p></div>`;
+  return `<div class="grimoire-reading-title">Fan Draw</div>${grimoireBoardHtml(APP.currentReading)}<div class="grimoire-reading-text">${APP.currentReading.interpretation || $('#fanReadingText').innerHTML || ''}</div>`;
 }
+
 function chartPrintBody(){
   return `<div class="grimoire-reading-title">Birth Chart</div><div class="legend"><span><span class="dot natal"></span>Natal</span><span><span class="dot transit"></span>Today's Transits</span></div><div class="grimoire-wheel">${$('#bcWheel').innerHTML || ''}</div><div class="grimoire-reading-text">${$('#bcAiText').innerHTML || ''}${$('#bcTransitText').innerHTML || ''}</div><div style="margin-top:16px">${$('#bcPlanetsView').innerHTML || ''}</div>`;
 }

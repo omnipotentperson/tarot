@@ -1,0 +1,35 @@
+/* The Decan Ledger reference pages: system fonts, no trackers, 320px first. */
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:#0d0a12;color:#f5ede0;font:1.0625rem/1.65 Georgia,'Iowan Old Style','Times New Roman',serif}
+header,main,footer{max-width:44rem;margin:0 auto;padding:1rem 1.25rem}
+header{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;align-items:baseline;border-bottom:1px solid #4a3d63}
+.brand{font-size:1.15rem;letter-spacing:.08em;text-transform:uppercase;color:#e8c97e;text-decoration:none}
+nav a{margin-right:.9rem}
+a{color:#e8c97e;text-underline-offset:.18em}
+a:hover{color:#fff}
+:focus-visible{outline:3px solid #e8c97e;outline-offset:3px}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:1rem;top:1rem;background:#0d0a12;padding:.5rem;z-index:2}
+h1{font-size:2rem;line-height:1.2;margin:.4rem 0 1rem;color:#e8c97e;font-weight:600}
+h2{font-size:1.25rem;margin:1.8rem 0 .5rem;color:#e8c97e}
+.lede{font-size:1.15rem}
+.kicker{letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;color:#cbbfa5;margin-bottom:0}
+figure{margin:1rem 0}
+img{max-width:min(100%,280px);height:auto;border:1px solid #4a3d63;border-radius:.5rem}
+figcaption{font-size:.9rem;color:#cbbfa5;max-width:32rem}
+table{border-collapse:collapse;width:100%;margin:1rem 0;display:block;overflow-x:auto}
+caption{text-align:left;color:#cbbfa5;padding-bottom:.4rem}
+th,td{border-bottom:1px solid #4a3d63;padding:.55rem .7rem;text-align:left;vertical-align:top}
+.index-list{list-style:none;padding:0}
+.index-list li{padding:.45rem 0;border-bottom:1px solid #2b2340}
+.index-list span{color:#cbbfa5}
+.draw{border:1px solid #4a3d63;border-radius:.75rem;padding:1rem 1.25rem;margin:2rem 0;background:#130d1e}
+button{font:inherit;min-height:44px;padding:.55rem 1.2rem;border:1px solid #c9a84c;border-radius:999px;background:#c9a84c;color:#171006;cursor:pointer;font-weight:700}
+button:hover{background:#e8c97e}
+input[type=checkbox]{width:1.2rem;height:1.2rem;vertical-align:-.2rem}
+footer{border-top:1px solid #4a3d63;color:#cbbfa5;font-size:.95rem;margin-top:2rem}
+.support{margin-top:1rem}
+@media (max-width:380px){body{font-size:1rem}header,main,footer{padding:.85rem}h1{font-size:1.65rem}th,td{padding:.45rem}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media print{body{background:#fff;color:#000}header nav,.draw button,.support{display:none}a,h1,h2{color:#000}}

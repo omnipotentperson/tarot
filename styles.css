@@ -10,6 +10,13 @@
   --smoke: #1a1226;
   --card-bg: #130d1e;
   --tap-size: 44px;
+  /* Deck variables: artwork itself comes from the card data / image
+     mapping, never from layout code. An alternate deck overrides these
+     three (its own proportions, fit, and card back) and supplies its own
+     image mapping; no layout rule hardcodes a deck's filenames or size. */
+  --card-aspect: .6; /* width / height of the current deck's artwork */
+  --card-fit: cover;
+  --card-back: url('./assets/card-back.png');
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -43,7 +50,7 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .section-desc{text-align:center;color:rgba(245,237,224,.75);font-style:italic;margin-bottom:28px;font-size:1rem}
 .ornament{text-align:center;color:var(--gold-dim);font-size:1.4rem;margin:0 0 28px;opacity:.7}
 .spread-grid,.dominant-row,.grid-3,.grid-4{display:grid;gap:14px}
-.cards-area{display:flex;gap:20px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin-bottom:24px}
+.cards-area{margin:24px 0}
 .spread-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:36px}
 .spread-card,.card-panel,.ref-card,.candle-card,.deity-card,.history-entry,.favorite-card{border:1px solid rgba(var(--gold-rgb),.18);padding:16px;background:rgba(var(--gold-rgb),.03);transition:all .25s;border-radius:3px}
 .spread-card{cursor:pointer;text-align:center}
@@ -69,8 +76,8 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .lib-card{border:1px solid rgba(var(--gold-rgb),.18);background:rgba(var(--gold-rgb),.02);padding:12px 10px 14px;text-align:center;transition:all .25s;border-radius:2px;cursor:pointer;position:relative}
 .lib-card:hover{border-color:var(--gold);background:rgba(var(--gold-rgb),.07);transform:translateY(-3px)}
 .lc-img,.card-img-wrap,.modal-img-wrap{background:#0a0612;border-radius:3px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.lc-img{width:70px;height:116px;margin:0 auto 10px}
-.lc-img img,.card-img-wrap img,.modal-img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.lc-img{width:70px;aspect-ratio:var(--card-aspect);margin:0 auto 10px}
+.lc-img img,.card-img-wrap img,.modal-img-wrap img{width:100%;height:100%;object-fit:var(--card-fit);display:block}
 .lc-name{font-family:'Cinzel',serif;font-size:.67rem;color:var(--gold);letter-spacing:.08em;line-height:1.4;margin-bottom:4px}
 .lc-suit{font-size:.7rem;color:rgba(245,237,224,.68);font-style:italic}
 .favorite-toggle{position:absolute;top:6px;right:6px;background:rgba(13,10,18,.8);border:1px solid rgba(var(--gold-rgb),.2);color:var(--gold-dim);min-width:36px;min-height:36px;border-radius:999px;cursor:pointer}
@@ -81,13 +88,15 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .reading-panel-title::after,.energy-title::after{content:'';flex:1;height:1px;background:rgba(var(--gold-rgb),.15)}
 .reading-text,.horoscope-text{line-height:1.85;color:rgba(245,237,224,.88);font-size:1rem}
 .tarot-card-wrap{text-align:center}
-.tarot-card-inner{width:130px;background:linear-gradient(160deg,#1e1233 0%,#130d1e 100%);border:1px solid rgba(var(--gold-rgb),.4);border-radius:6px;padding:10px 8px 12px;display:inline-block;box-shadow:0 8px 32px rgba(0,0,0,.5);cursor:pointer}
-.tarot-card-inner.reversed{transform:rotate(180deg);border-color:rgba(124,32,53,.6)}
-.card-img-wrap{width:114px;height:190px;margin-bottom:8px}
+.tarot-card-inner{position:relative;width:100%;background:linear-gradient(160deg,#1e1233 0%,#130d1e 100%);border:1px solid rgba(var(--gold-rgb),.4);border-radius:6px;padding:6px 6px 8px;display:block;box-shadow:0 8px 32px rgba(0,0,0,.5);cursor:pointer}
+/* Reversed turns the artwork only; position, name, and tag stay upright. */
+.tarot-card-inner.reversed{border-color:rgba(220,120,145,.65)}
+.tarot-card-inner.reversed .card-img-wrap img,.modal-img-wrap.reversed-art img{transform:rotate(180deg)}
+.card-img-wrap{position:relative;width:100%;aspect-ratio:var(--card-aspect);margin-bottom:7px}
 .card-no-img{font-size:2.5rem;color:rgba(var(--gold-rgb),.3)}
-.reversed-tag{font-size:.58rem;color:var(--crimson);display:block;letter-spacing:.15em;margin-top:2px}
+.reversed-tag{font-size:.6rem;color:#efa8b8;display:block;letter-spacing:.14em;margin-top:2px;text-transform:uppercase}
 .fan-wrapper{position:relative;width:100%;max-width:800px;height:260px;margin:0 auto 30px}
-.fan-card{position:absolute;bottom:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation;width:70px;height:115px;background:linear-gradient(160deg,#1e1233 0%,#130d1e 100%);background-image:url('./assets/card-back.png');background-size:cover;background-position:center;border:1px solid rgba(var(--gold-rgb),.3);border-radius:5px;cursor:pointer;transform-origin:bottom center;transition:transform .25s,box-shadow .25s;border-radius:5px}
+.fan-card{position:absolute;bottom:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation;width:70px;aspect-ratio:var(--card-aspect);background:linear-gradient(160deg,#1e1233 0%,#130d1e 100%);background-image:var(--card-back);background-size:cover;background-position:center;border:1px solid rgba(var(--gold-rgb),.3);border-radius:5px;cursor:pointer;transform-origin:bottom center;transition:transform .25s,box-shadow .25s;border-radius:5px}
 .fan-card:hover,.fan-card.selected{box-shadow:0 -8px 30px rgba(var(--gold-rgb),.4);border-color:var(--gold)}
 .relationship-tools{margin:0 auto 24px}
 .reading-id-pill{display:inline-flex;align-items:center;justify-content:center;margin:6px 0 8px;padding:5px 10px;border:1px solid rgba(var(--gold-rgb),.28);border-radius:999px;font-family:'Cinzel',serif;font-size:.64rem;letter-spacing:.14em;color:var(--gold-light);background:rgba(var(--gold-rgb),.06)}
@@ -118,7 +127,7 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .modal-box,.ref-modal-box{background:var(--smoke);border:1px solid rgba(var(--gold-rgb),.4);max-width:700px;width:100%;max-height:90vh;overflow:auto;padding:28px;position:relative;border-radius:4px}
 .modal-close{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--gold-dim);font-size:1.5rem;cursor:pointer}
 .modal-card-header{display:flex;gap:24px;margin-bottom:20px;align-items:flex-start}
-.modal-img-wrap{width:110px;min-width:110px;height:184px;border:1px solid rgba(var(--gold-rgb),.3)}
+.modal-img-wrap{width:130px;min-width:130px;aspect-ratio:var(--card-aspect);border:1px solid rgba(var(--gold-rgb),.3)}
 .result-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
 .hidden{display:none!important}
 .season-banner{text-align:center;font-family:'Cinzel',serif;font-size:.68rem;letter-spacing:.25em;color:var(--gold-dim);text-transform:uppercase;padding:10px 12px 0;opacity:.95;text-shadow:0 0 16px rgba(var(--gold-rgb),.25)}
@@ -146,7 +155,7 @@ body.season-yule{--gold-rgb:128,176,212;--gold:#80b0d4;--gold-light:#a8d0f0;--go
   header{padding:44px 20px 16px}
 }
 
-@media (max-width:720px){.form-grid{grid-template-columns:1fr}.spread-grid,.lib-grid,.ref-grid,.candle-grid,.deity-grid,.favorite-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.modal-card-header{flex-direction:column;align-items:center}.tarot-card-inner{width:110px}.card-img-wrap{width:94px;height:160px}.site-sub{letter-spacing:.2em}.nav-btn,.tab-btn,.ref-tab,.lib-filter-btn{padding:12px 14px;font-size:.68rem}.fan-wrapper{height:310px;max-width:360px;overflow:visible;margin-top:10px}.fan-card{width:54px;height:88px;bottom:26px;transform-origin:50% 120%}.fan-card:active,.fan-card:focus-visible{box-shadow:0 -8px 28px rgba(var(--gold-rgb),.55);border-color:var(--gold-light)}}
+@media (max-width:720px){.form-grid{grid-template-columns:1fr}.spread-grid,.lib-grid,.ref-grid,.candle-grid,.deity-grid,.favorite-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.modal-card-header{flex-direction:column;align-items:center}.site-sub{letter-spacing:.2em}.nav-btn,.tab-btn,.ref-tab,.lib-filter-btn{padding:12px 14px;font-size:.68rem}.fan-wrapper{height:310px;max-width:360px;overflow:visible;margin-top:10px}.fan-card{width:54px;bottom:26px;transform-origin:50% 120%}.fan-card:active,.fan-card:focus-visible{box-shadow:0 -8px 28px rgba(var(--gold-rgb),.55);border-color:var(--gold-light)}}
 @media print{body::before,body::after,nav,.top-utility,footer,.result-actions,.toolbar,.skip-link,.modal-overlay,.ref-modal-overlay{display:none!important}body{background:#0d0a12;color:#f5ede0}header{padding-top:20px}.section{display:block!important;padding:10px 0 20px}.section:not(.print-target){display:none!important}}
 
 .chart-toggle{max-width:700px;margin:0 auto 22px;border:1px solid rgba(var(--gold-rgb),.25);padding:14px 16px;background:rgba(var(--gold-rgb),.03)}
@@ -159,3 +168,73 @@ body.season-yule{--gold-rgb:128,176,212;--gold:#80b0d4;--gold-light:#a8d0f0;--go
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .spread-card:hover,.lib-card:hover,.ref-card:hover,.draw-btn:hover{transform:none}
 }
+
+/* --- Spread boards -------------------------------------------------------
+   DOM order is position order; grid areas give the shape. Areas are shared
+   with the grimoire/print board in app.js. Dense boards on phones show
+   artwork + numbered markers with a tappable legend, instead of shrinking
+   labels past reading; List reflows the same DOM into a plain sequence. */
+.spread-view-toggle{display:flex;gap:8px;justify-content:center;margin:0 0 14px}
+.spread-view-toggle .mini-btn[aria-pressed="true"]{color:var(--gold-light);border-color:var(--gold);background:rgba(var(--gold-rgb),.12)}
+.spread-board{display:grid;gap:clamp(6px,1.6vw,14px);justify-content:center;margin:0 auto;padding:clamp(8px,2vw,18px);border:1px solid rgba(var(--gold-rgb),.14);border-radius:8px;background:radial-gradient(ellipse at 50% 42%, rgba(46,26,74,.55), rgba(13,10,18,.25) 75%)}
+.spread-board .tarot-card-wrap{min-width:0;position:relative}
+.spread-board .pos-1{grid-area:p1}.spread-board .pos-2{grid-area:p2}.spread-board .pos-3{grid-area:p3}.spread-board .pos-4{grid-area:p4}.spread-board .pos-5{grid-area:p5}.spread-board .pos-6{grid-area:p6}.spread-board .pos-7{grid-area:p7}.spread-board .pos-8{grid-area:p8}.spread-board .pos-9{grid-area:p9}.spread-board .pos-10{grid-area:p10}
+.card-position{font-family:'Cinzel',serif;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-dim);line-height:1.3;min-height:2.6em;display:flex;align-items:flex-end;justify-content:center;text-align:center;margin-bottom:5px}
+.card-name-tag{font-size:.72rem;line-height:1.35;min-height:2.7em}
+.card-number{position:absolute;top:-7px;left:-7px;z-index:3;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);border:1px solid var(--gold);color:var(--gold-light);font-family:'Cinzel',serif;font-size:.68rem;line-height:1}
+.spread-single{grid-template-columns:minmax(0,240px);grid-template-areas:"p1";max-width:340px;border:none;background:none}
+.spread-single .card-position{font-size:.78rem;min-height:0}
+.spread-single .card-name-tag{font-size:.9rem;min-height:0}
+.spread-three{grid-template-columns:repeat(3,1fr);grid-template-areas:"p1 p2 p3";max-width:620px}
+/* Celtic Cross: crown over the cross, foundation below, staff to the right
+   rising Attitude -> Final Outcome. Half-rows centre the cross on the staff. */
+.spread-celtic{grid-template-columns:1fr 1fr 1fr .22fr 1fr;max-width:670px;grid-template-areas:". . . . p10" ". p5 . . p10" ". p5 . . p9" "p4 p1 p6 . p9" "p4 p1 p6 . p8" ". p3 . . p8" ". p3 . . p7" ". . . . p7"}
+/* The Challenge crosses the Present: artwork turned sideways (and upside
+   down as well when reversed), number and captions upright, the Present's
+   label, name, and tap target still clear above and below the band. */
+.spread-celtic:not(.view-list) .pos-2{grid-area:p1;align-self:center;z-index:2;width:116%;margin-left:-8%;pointer-events:none}
+.spread-celtic:not(.view-list) .pos-2 .tarot-card-inner{pointer-events:auto;padding:4px}
+.spread-celtic:not(.view-list) .pos-2 .card-img-wrap{aspect-ratio:calc(1 / var(--card-aspect));margin:0}
+.spread-celtic:not(.view-list) .pos-2 .card-img-wrap img{position:absolute;left:50%;top:50%;width:calc(100% * var(--card-aspect));height:calc(100% / var(--card-aspect));max-width:none;transform:translate(-50%,-50%) rotate(90deg)}
+.spread-celtic:not(.view-list) .pos-2 .tarot-card-inner.reversed .card-img-wrap img{transform:translate(-50%,-50%) rotate(270deg)}
+.spread-celtic:not(.view-list) .pos-2 .card-position{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);min-height:0;margin:0;white-space:nowrap;background:rgba(13,10,18,.92);border:1px solid rgba(var(--gold-rgb),.45);border-radius:999px;padding:2px 9px;z-index:4}
+.spread-celtic:not(.view-list) .pos-2 .card-name-tag{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);min-height:0;white-space:nowrap;background:rgba(13,10,18,.92);border:1px solid rgba(var(--gold-rgb),.35);border-radius:999px;padding:2px 9px;z-index:4;font-size:.66rem}
+.spread-celtic:not(.view-list) .pos-2 .reversed-tag{display:inline;margin-left:5px}
+.spread-horseshoe{grid-template-columns:repeat(5,1fr);max-width:780px;grid-template-areas:". p3 p4 p5 ." "p2 . . . p6" "p1 . . . p7"}
+.spread-relationship{grid-template-columns:repeat(3,1fr);max-width:600px;grid-template-areas:"p1 . p2" "p4 p3 p5" ". p6 ."}
+.spread-relationship .pos-3 .tarot-card-inner{border-color:var(--gold);box-shadow:0 0 22px rgba(var(--gold-rgb),.28)}
+.spread-yesno{grid-template-columns:repeat(4,1fr);max-width:680px;grid-template-areas:"p1 p2 p3 p4" ". p5 p5 ."}
+.spread-yesno:not(.view-list) .pos-5{justify-self:center;width:min(190px,74%)}
+.spread-yesno .pos-5 .tarot-card-inner{border-color:var(--gold);box-shadow:0 0 26px rgba(var(--gold-rgb),.35)}
+/* List view: same DOM, plain numbered sequence, every label upright. */
+.spread-board.view-list{grid-template-areas:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));max-width:760px}
+.spread-board.view-list .tarot-card-wrap{grid-area:auto;width:auto;margin:0}
+.spread-legend{display:none;list-style:none;margin:16px auto 0;padding:0;max-width:560px}
+.spread-legend li{border-bottom:1px solid rgba(var(--gold-rgb),.12)}
+.legend-item-btn{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:none;color:var(--parchment);padding:10px 6px;cursor:pointer;font-size:1rem;line-height:1.4}
+.legend-item-btn strong{font-family:'Cinzel',serif;font-size:.78rem;letter-spacing:.06em;color:var(--gold-light)}
+.legend-number{position:static;flex:0 0 auto}
+.legend-reversed{display:inline;margin-left:4px;white-space:nowrap}
+.showing-list .spread-legend{display:none!important}
+@media (max-width:600px){
+  /* Dense boards: graspable shape + numbers here, names in the legend and
+     in each card's accessible label; nothing shrinks past reading. */
+  .spread-celtic:not(.view-list) .card-position,.spread-celtic:not(.view-list) .card-name-tag,
+  .spread-horseshoe:not(.view-list) .card-position,.spread-horseshoe:not(.view-list) .card-name-tag,
+  .spread-yesno:not(.view-list) .card-position,.spread-yesno:not(.view-list) .card-name-tag{display:none}
+  .spread-celtic:not(.view-list) .card-img-wrap,.spread-horseshoe:not(.view-list) .card-img-wrap,.spread-yesno:not(.view-list) .card-img-wrap{margin:0}
+  .legend-celtic,.legend-horseshoe,.legend-yesno{display:block}
+  .card-position{font-size:.6rem;letter-spacing:.06em}
+  .card-name-tag{font-size:.66rem}
+  .spread-board.view-list{grid-template-columns:repeat(2,1fr)}
+  .spread-single{grid-template-columns:minmax(0,210px)}
+}
+/* Reading presentation: pending, AI-as-the-reading, labelled local. */
+.reading-pending{text-align:center;padding:26px 10px}
+.pending-ornament{display:block;font-size:1.6rem;color:var(--gold);animation:pendingPulse 1.8s ease-in-out infinite}
+@keyframes pendingPulse{0%,100%{opacity:.35}50%{opacity:1}}
+.main-reading{margin:0;padding:0;border:none}
+.reading-source{font-style:italic;color:var(--gold-dim);border:1px solid rgba(var(--gold-rgb),.25);border-radius:4px;padding:9px 13px;background:rgba(var(--gold-rgb),.05)}
+.reading-notes{margin-top:22px;padding-top:14px;border-top:1px solid rgba(var(--gold-rgb),.16)}
+.reading-notes-title{font-family:'Cinzel',serif;font-size:.76rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
+#modalContext{font-family:'Cinzel',serif;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-dim);margin:0 0 8px}

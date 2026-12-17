@@ -1,0 +1,309 @@
+/* The Decan Ledger — four rooms, daily panel, runes, safety, study.
+   One primary action per screen, advanced layers closed, icons always
+   with words, thumb-sized targets, built to hold at 320px. */
+
+/* Four rooms, not a button wall */
+#mainNav{gap:8px}
+#mainNav .nav-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:11px 22px;border-radius:999px}
+.nav-icon{font-size:1rem;line-height:1}
+@media (max-width:760px){
+  /* Phone bottom nav: the four rooms under the thumb, always. */
+  #mainNav{position:fixed;left:0;right:0;bottom:0;z-index:900;flex-wrap:nowrap;overflow:visible;
+    justify-content:space-around;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+    background:rgba(13,10,18,.96);border-top:1px solid rgba(var(--gold-rgb),.35);backdrop-filter:blur(6px)}
+  #mainNav .nav-btn{flex:1 1 0;flex-direction:column;gap:2px;min-height:56px;padding:7px 2px;
+    border:none;border-radius:8px;font-size:.66rem;letter-spacing:.08em}
+  #mainNav .nav-btn.active{background:rgba(var(--gold-rgb),.14)}
+  .nav-icon{font-size:1.15rem}
+  body{padding-bottom:84px}
+  header{padding-top:30px}
+  .site-title{font-size:clamp(1.7rem,9vw,2.4rem)}
+}
+
+/* Room tool lists: calm rows, not feature walls */
+.tool-list{display:grid;gap:10px;max-width:700px;margin:18px auto}
+.tool-row-card{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;
+  width:100%;min-height:56px;border:1px solid rgba(var(--gold-rgb),.2);border-radius:6px;
+  padding:14px 18px;background:rgba(var(--gold-rgb),.035);color:var(--parchment);cursor:pointer;
+  font-size:1rem;line-height:1.45}
+.tool-row-card strong{font-family:'Cinzel',serif;font-size:.84rem;letter-spacing:.09em;color:var(--gold-light)}
+.tool-row-card span{color:rgba(245,237,224,.78)}
+.tool-row-card:hover{border-color:var(--gold);background:rgba(var(--gold-rgb),.08)}
+
+/* Today */
+.daily-panel{display:grid;grid-template-columns:190px 1fr;gap:26px;align-items:start;
+  border:1px solid rgba(var(--gold-rgb),.3);border-radius:8px;padding:24px;max-width:780px;margin:0 auto 20px;
+  background:radial-gradient(ellipse at 20% 0%,rgba(46,26,74,.7),rgba(13,10,18,.3) 80%)}
+.daily-card-art{width:190px;max-width:100%;aspect-ratio:var(--card-aspect);border:1px solid rgba(var(--gold-rgb),.45);
+  border-radius:6px;overflow:hidden;background:#0a0612;display:flex;align-items:center;justify-content:center}
+.daily-card-art img{width:100%;height:100%;object-fit:var(--card-fit);display:block}
+.daily-card-name{font-family:'Cinzel',serif;color:var(--gold-light);letter-spacing:.08em;margin:.15em 0 .35em;font-size:1.45rem}
+.daily-actions{justify-content:flex-start}
+.today-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px;max-width:780px;margin:0 auto 18px}
+@media (max-width:600px){
+  .daily-panel{grid-template-columns:1fr;justify-items:center;text-align:center;padding:18px 15px}
+  .daily-card-art{width:160px}
+  .daily-actions{justify-content:center}
+}
+
+/* Spreads: three up front, the rest grouped and closed */
+.featured-spreads{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:14px}
+.more-spreads{max-width:860px;margin:0 auto 26px}
+.more-spreads .spread-grid{margin-bottom:18px}
+.spread-icon{font-family:'Cinzel',serif;color:var(--gold-light);border:1px solid rgba(var(--gold-rgb),.45);
+  border-radius:50%;width:38px;height:38px;margin:0 auto 9px;display:flex;align-items:center;justify-content:center;font-size:.95rem}
+
+/* New spread boards: accessible generic grids in reading order.
+   DOM order stays position order; no card can overflow its column. */
+.spread-situation,.spread-two-paths,.spread-work,.spread-self,.spread-moon-cycle,
+.spread-shadow-work,.spread-week,.spread-elements,.spread-wheel,.spread-creative{max-width:760px}
+.spread-situation .tarot-card-wrap,.spread-two-paths .tarot-card-wrap,.spread-work .tarot-card-wrap,
+.spread-self .tarot-card-wrap,.spread-moon-cycle .tarot-card-wrap,.spread-shadow-work .tarot-card-wrap,
+.spread-week .tarot-card-wrap,.spread-elements .tarot-card-wrap,.spread-wheel .tarot-card-wrap,
+.spread-creative .tarot-card-wrap{grid-area:auto;min-width:0}
+.spread-situation{grid-template-columns:repeat(3,minmax(0,1fr));max-width:620px}
+.spread-self,.spread-moon-cycle,.spread-shadow-work,.spread-creative{grid-template-columns:repeat(4,minmax(0,1fr))}
+.spread-work,.spread-elements{grid-template-columns:repeat(5,minmax(0,1fr))}
+.spread-two-paths{grid-template-columns:repeat(3,minmax(0,1fr))}
+.spread-week{grid-template-columns:repeat(4,minmax(0,1fr))}
+.spread-wheel{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:640px){
+  .spread-self,.spread-moon-cycle,.spread-shadow-work,.spread-creative,
+  .spread-work,.spread-elements,.spread-week,.spread-wheel{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .spread-two-paths{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .spread-situation{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Question help, AI controls, share */
+.question-help{justify-content:center;max-width:700px;margin:0 auto 6px}
+#questionHelpOut{max-width:700px;margin:0 auto}
+.ai-controls{display:flex;gap:16px;align-items:end;flex-wrap:wrap;max-width:700px;margin:8px auto 18px}
+.ai-controls .form-group{min-width:170px}
+.ai-controls p{flex:1 1 240px;margin:0 0 10px}
+.share-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin:18px auto 0;max-width:760px}
+.share-opt{display:inline-flex;gap:8px;align-items:center;cursor:pointer;min-height:var(--tap-size)}
+.share-opt input{width:20px;height:20px;accent-color:var(--gold);flex:0 0 auto}
+
+/* Safety: calm, high contrast, never decorative */
+.safety-panel{border-color:rgba(240,201,160,.65);background:rgba(20,14,28,.96);max-width:760px;margin:18px auto}
+.safety-list{display:grid;gap:12px;padding-left:20px;line-height:1.65}
+.safety-list a{color:var(--gold-light);text-underline-offset:3px}
+.quick-exit{border-color:rgba(240,201,160,.7);color:#f0c9a0}
+
+/* Runes */
+.rune-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;margin:18px 0}
+.rune-card{border:1px solid rgba(var(--gold-rgb),.22);border-radius:6px;padding:18px;
+  background:rgba(var(--gold-rgb),.03);text-align:center;line-height:1.6}
+.rune-card h3{font-family:'Cinzel',serif;color:var(--gold-light);letter-spacing:.08em;margin:.2em 0}
+.rune-glyph{font-size:3.4rem;line-height:1.15;color:var(--gold-light)}
+.rune-glyph.rune-reversed{transform:rotate(180deg)}
+
+/* Mirror, practice, modal depth */
+.mirror-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.practice-card{border:1px solid rgba(var(--gold-rgb),.28);border-radius:8px;padding:22px;
+  max-width:560px;margin:14px auto;text-align:center;line-height:1.65}
+.practice-art{width:150px;max-width:60vw;aspect-ratio:var(--card-aspect);object-fit:var(--card-fit);
+  border:1px solid rgba(var(--gold-rgb),.4);border-radius:6px}
+.modal-depth{border-top:1px solid rgba(var(--gold-rgb),.18);margin-top:12px;padding-top:10px;line-height:1.6}
+.footer-links{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+/* Age gate */
+.age-gate{position:fixed;inset:0;z-index:1200;background:rgba(7,5,11,.94);
+  display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:28px 16px}
+.age-gate-box{max-width:560px;width:100%;border:1px solid rgba(var(--gold-rgb),.4);border-radius:8px;
+  background:var(--smoke);padding:30px 26px;text-align:center;line-height:1.65}
+.age-gate-box .safety-resources{text-align:left}
+body.gate-open{overflow:hidden}
+
+/* 320px and targets */
+.mini-btn,.ghost-btn,.draw-btn,.lib-filter-btn,.ref-tab,.tab-btn{min-height:var(--tap-size)}
+@media (max-width:360px){
+  .section{padding:32px 12px 48px}
+  .reading-panel,.energy-panel{padding:18px 14px}
+  .featured-spreads,.spread-grid{grid-template-columns:1fr}
+  .today-facts,.rune-grid,.mirror-grid{grid-template-columns:1fr}
+  .draw-btn,.ghost-btn{width:100%}
+  .result-actions{gap:8px}
+  .top-utility{padding:8px 8px 0}
+}
+@media (prefers-reduced-motion: reduce){
+  .tool-row-card,.daily-panel{transition:none!important}
+}
+@media print{#mainNav,.age-gate,.footer-links{display:none!important}body{padding-bottom:0}}
+
+/* Brand: ink black, parchment, antique brass, oxblood ledger rule, muted
+   teal. Fixed brass across seasons (the season colours the page, not the
+   mark); no purple gradient behind the header any more. */
+:root{--brand-ink:#100e0c;--brand-brass:#c2a15c;--brand-brass-light:#e3c98a;
+  --brand-oxblood:#8e2f35;--brand-teal:#3d6b66;--brand-teal-dark:#2a4a47}
+body::before{background:radial-gradient(ellipse at 20% 8%,rgba(61,107,102,.20) 0%,transparent 58%),
+  radial-gradient(ellipse at 82% 92%,rgba(142,47,53,.14) 0%,transparent 52%),
+  linear-gradient(180deg,#14110e 0%,var(--brand-ink) 42%,#0c0b09 100%)}
+header{padding-top:34px}
+header::after{background:linear-gradient(90deg,transparent,var(--brand-oxblood) 18%,var(--brand-brass) 50%,var(--brand-oxblood) 82%,transparent)}
+#brandLogo{display:flex;justify-content:center;margin:0 auto 2px}
+.brand-wheel{width:min(218px,58vw);height:auto;display:block}
+.current-decan{margin:10px auto 0;max-width:560px;font-size:.92rem;line-height:1.5;
+  color:rgba(245,237,224,.82);font-style:italic;padding:0 8px}
+.brand-ring{fill:none;stroke:var(--brand-brass);stroke-width:1.6}
+.brand-ring-faint{fill:none;stroke:var(--brand-brass);stroke-width:1;opacity:.55}
+.brand-spoke{stroke:var(--brand-brass);stroke-width:.8;opacity:.28}
+.brand-decan-tick{stroke:var(--brand-brass);stroke-width:1.1;opacity:.75}
+.brand-sign-tick{stroke:var(--brand-brass-light);stroke-width:1.8}
+.brand-diamond{fill:var(--brand-brass);opacity:.85}
+.brand-hub{fill:var(--brand-brass-light)}
+.brand-decan-sector{fill:var(--brand-brass);opacity:.19}
+.brand-decan-current{fill:var(--brand-brass-light);opacity:.62;
+  filter:drop-shadow(0 0 7px rgba(227,201,138,.85));animation:ledgerDecanGlow 5s ease-in-out infinite}
+.brand-sun{fill:#f5ede0;stroke:var(--brand-brass-light);stroke-width:1.4}
+.brand-sun-halo{fill:var(--brand-brass-light);opacity:.22;animation:ledgerDecanGlow 5s ease-in-out infinite}
+@keyframes ledgerDecanGlow{0%,100%{opacity:.58}50%{opacity:.88}}
+/* Halo shares the keyframes but starts dimmer; both stop together below. */
+.brand-sun-halo{animation-name:ledgerSunHalo}
+@keyframes ledgerSunHalo{0%,100%{opacity:.14}50%{opacity:.3}}
+.brand-book-cover{fill:var(--brand-ink);stroke:var(--brand-brass);stroke-width:1.8}
+.brand-book-page{fill:rgba(245,237,224,.07);stroke:var(--brand-brass-light);stroke-width:1.2}
+.brand-book-spine{fill:none;stroke:var(--brand-brass);stroke-width:1.2}
+.brand-book-lines{fill:none;stroke:rgba(245,237,224,.5);stroke-width:1}
+.brand-ledger-rule{fill:none;stroke:var(--brand-oxblood);stroke-width:2.2;stroke-linecap:round}
+.brand-ray{stroke:var(--brand-brass);stroke-width:1.1;opacity:.8}
+.brand-moon{fill:var(--brand-brass-light)}
+#brandSeal{display:flex;justify-content:center;margin:4px auto 14px}
+.brand-seal{width:74px;height:auto;opacity:.92}
+.brand-thistle-wrap{display:flex;justify-content:center;margin:0 auto 6px}
+.brand-thistle{width:104px;height:auto}
+.brand-stem{fill:none;stroke:var(--brand-teal);stroke-width:2.4;stroke-linecap:round}
+.brand-leaf{fill:rgba(61,107,102,.55);stroke:var(--brand-teal);stroke-width:1.4}
+.brand-leaf-dark{fill:rgba(42,74,71,.6);stroke:var(--brand-teal-dark);stroke-width:1.4}
+.brand-leaf-veins{fill:none;stroke:rgba(245,237,224,.4);stroke-width:1}
+.brand-thistle-bulb{fill:rgba(142,47,53,.5);stroke:var(--brand-brass);stroke-width:1.4}
+.brand-thistle-spines{fill:none;stroke:var(--brand-brass-light);stroke-width:1.3;stroke-linecap:round}
+.brand-roots{fill:none;stroke:var(--brand-teal);stroke-width:1.3;stroke-linecap:round}
+/* The lit decan stays lit when still — only the breathing stops. */
+.brand-still .brand-decan-current,body.motion-off .brand-decan-current,body.motion-reduced .brand-decan-current,
+.brand-still .brand-sun-halo,body.motion-off .brand-sun-halo,body.motion-reduced .brand-sun-halo{animation:none!important}
+@media (prefers-reduced-motion: reduce){
+  .brand-decan-current,.brand-sun-halo{animation:none!important}
+}
+@media (max-width:760px){
+  header{padding-top:22px}
+  .brand-wheel{width:min(176px,56vw)}
+  .current-decan{font-size:.88rem}
+}
+/* Today panel follows the brand cloth, not the old violet. */
+.daily-panel{background:radial-gradient(ellipse at 18% 0%,rgba(61,107,102,.26),rgba(16,14,12,.35) 80%)}
+.reading-panel,.energy-panel{background:rgba(34,29,22,.55)}
+.safety-panel{background:rgba(22,18,15,.97)}
+.spread-board{background:radial-gradient(ellipse at 50% 42%,rgba(61,107,102,.22),rgba(16,14,12,.3) 75%)}
+.quick-panel,.resume-panel{background:radial-gradient(ellipse at 50% 0%,rgba(61,107,102,.24),rgba(16,14,12,.35) 78%)}
+.tarot-card-inner{background:linear-gradient(160deg,#221c15 0%,#171310 100%)}
+
+/* --- Visual pass 2026-12-17: Almanac / Observatory / Thistle blend -------
+   Ivory and brass carry the words in every season. The season is a small
+   accent only (ledger-rule ends, banner mark, lit-decan glow tint) and
+   never recolours headings, nav, or body text. Teal is for controls and
+   the actual-sky panel; oxblood for the ledger rule and the journal's
+   primary action; parchment lives inside the Grimoire. */
+:root{--ivory:#f3e9d2;--season-accent:#c2a15c;--parchment-surface:#e9dcbc;--parchment-ink:#2a2118}
+body.season-imbolc{--season-accent:#b8c4d4}
+body.season-ostara{--season-accent:#7ab87a}
+body.season-beltane{--season-accent:#d4769a}
+body.season-litha{--season-accent:#e8c97e}
+body.season-lughnasadh{--season-accent:#d4943a}
+body.season-mabon{--season-accent:#c87840}
+body.season-samhain{--season-accent:#c85030}
+body.season-yule{--season-accent:#80b0d4}
+/* Pin the word colours: styles.css let each season redefine --gold*, which
+   washed every heading and nav label in the season colour (Samhain orange
+   most of all). Same specificity, later sheet, so brass wins. */
+body[class*="season-"]{--gold-rgb:194,161,92;--gold:#c2a15c;--gold-light:#e3c98a;--gold-dim:#b39a63;--crimson:#8e2f35}
+body.contrast-high{--gold:#f0cd72;--gold-light:#ffe3a1;--gold-dim:#e8c97e;--parchment:#fff8ec;--ivory:#fff8ec}
+.site-title,.section-title,.daily-card-name,.zodiac-name{color:var(--ivory)}
+.site-title{text-shadow:0 0 26px rgba(194,161,92,.28)}
+.season-banner{color:var(--gold-dim);text-shadow:none}
+.season-banner::before{content:'';display:inline-block;width:7px;height:7px;margin-right:9px;
+  border-radius:50%;background:var(--season-accent);box-shadow:0 0 8px var(--season-accent);vertical-align:1px}
+.brand-decan-current{fill:var(--brand-brass-light)}
+#mainNav .nav-btn{color:var(--gold-dim)}
+#mainNav .nav-btn.active{color:var(--ivory)}
+@media (max-width:760px){#mainNav .nav-btn.active{background:rgba(194,161,92,.16);box-shadow:inset 0 2px 0 var(--season-accent)}}
+
+/* Compact header, identical in every room (Eric, Dec 17: keep the same
+   size for the top-of-screen logo). The modest wheel over the ledger does
+   not shrink after Today. The red ledger rule sits under it, season
+   colour only at its far ends. */
+header{padding:20px 16px 4px}
+header::after{width:min(560px,90vw);height:2px;margin:12px auto 0;
+  background:linear-gradient(90deg,transparent,var(--season-accent) 6%,var(--brand-oxblood) 20%,var(--brand-brass) 50%,var(--brand-oxblood) 80%,var(--season-accent) 94%,transparent)}
+.brand-wheel{width:min(148px,42vw)}
+.site-title{font-size:clamp(1.65rem,5.4vw,2.5rem);letter-spacing:.09em}
+.site-sub{font-size:.68rem;letter-spacing:.3em;margin-top:4px}
+.current-decan{margin-top:7px;font-size:.86rem}
+.season-banner{margin-top:6px;padding-top:0;font-size:.6rem}
+
+/* One compact utility row: theme, search, settings. No pill wall. */
+.top-utility{flex-wrap:nowrap;align-items:center;gap:7px;padding:10px 12px 0;overflow-x:auto;scrollbar-width:none}
+.top-utility::-webkit-scrollbar{display:none}
+.top-utility label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top-utility .pill-select,.top-utility .mini-btn{min-height:44px;padding:7px 13px;flex:0 0 auto;
+  color:var(--ivory);border-color:rgba(61,107,102,.65);background:rgba(42,74,71,.34)}
+.top-utility .pill-select{max-width:122px;padding-right:30px}
+.top-utility .pill-select option{background:#14201e;color:var(--ivory)}
+nav{padding-top:14px}
+.section{padding-top:26px}
+#today-room .section-title,#read-room .section-title,#grimoire-room .section-title,#learn-room .section-title,
+#today-room .section-desc,#read-room .section-desc,#grimoire-room .section-desc,#learn-room .section-desc{
+  text-align:left;max-width:780px;margin-left:auto;margin-right:auto}
+#today-room .section-title,#read-room .section-title,#grimoire-room .section-title,#learn-room .section-title{font-size:1.9rem;letter-spacing:.05em}
+.section-desc{margin-bottom:18px}
+
+/* Almanac entry line and margin math (real computed values, set in JS). */
+.entry-line{display:flex;justify-content:space-between;gap:14px;max-width:780px;margin:0 auto 4px;
+  font-family:'Cinzel',serif;font-size:.64rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-dim)}
+.entry-line span:last-child{text-align:right;color:rgba(245,237,224,.62)}
+.margin-math{font-family:'Cinzel',serif;font-size:.68rem;letter-spacing:.1em;line-height:1.9;
+  color:rgba(227,201,138,.72);border-left:1px solid rgba(142,47,53,.65);padding-left:10px;margin:12px 0 0}
+.daily-panel{background:linear-gradient(180deg,rgba(34,29,22,.62),rgba(16,14,12,.42));
+  border-color:rgba(194,161,92,.34);box-shadow:inset 3px 0 0 rgba(142,47,53,.55)}
+.today-facts .home-card:first-child{background:linear-gradient(180deg,rgba(42,74,71,.5),rgba(20,32,30,.55));
+  border-color:rgba(61,107,102,.6)}
+.today-facts .home-card:first-child strong{color:#bcd8d2}
+
+/* Observatory controls: teal panels and fields, brass primary action. */
+.quick-panel{background:linear-gradient(180deg,rgba(42,74,71,.46),rgba(18,30,28,.6));border-color:rgba(61,107,102,.62)}
+.quick-panel label{color:#bcd8d2}
+.quick-panel input{background:rgba(16,34,32,.72);border-color:rgba(61,107,102,.7)}
+.draw-btn{border-radius:4px;background:linear-gradient(180deg,#d8b978,#b8934f);color:#211a10;box-shadow:none}
+.draw-btn:hover{box-shadow:0 4px 20px rgba(194,161,92,.32)}
+
+/* Thistle Grimoire: parchment surfaces, ink words, oxblood journal action. */
+#grimoire-room .tool-row-card{background:linear-gradient(180deg,#efe2c4,var(--parchment-surface));
+  border-color:rgba(122,94,52,.55);color:var(--parchment-ink);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#grimoire-room .tool-row-card strong{color:#6d2430}
+#grimoire-room .tool-row-card span{color:rgba(42,33,24,.82)}
+#grimoire-room .tool-row-card:hover{border-color:#8e2f35;background:linear-gradient(180deg,#f4e9cd,#ecdfc0)}
+#grimoire-room .grimoire-details{background:rgba(233,220,188,.08);border-color:rgba(194,161,92,.32)}
+#jSave{background:linear-gradient(180deg,#9c3941,#7c2831);color:#f7ead2}
+#jSave:hover{box-shadow:0 4px 20px rgba(142,47,53,.4)}
+#journal .resume-panel{background:linear-gradient(180deg,rgba(233,220,188,.13),rgba(233,220,188,.05));
+  border-color:rgba(194,161,92,.36)}
+@media (max-width:760px){
+  header{padding-top:14px}
+  .brand-wheel{width:min(118px,36vw)}
+  .site-title{font-size:clamp(1.45rem,7.4vw,1.9rem)}
+  .site-sub{font-size:.6rem;letter-spacing:.24em}
+  .current-decan{font-size:.8rem;line-height:1.42}
+  .section{padding:20px 16px 48px}
+  #today-room .section-title,#read-room .section-title,#grimoire-room .section-title,#learn-room .section-title{font-size:1.62rem}
+  .daily-card-art{width:132px}
+  .daily-panel{padding:16px 14px;gap:14px}
+}
+@media (max-width:360px){
+  .top-utility{gap:5px;padding-left:8px;padding-right:8px}
+  .top-utility .pill-select{max-width:104px;padding-left:10px}
+  .top-utility .mini-btn{padding-left:9px;padding-right:9px;letter-spacing:.07em}
+  .entry-line{font-size:.58rem;letter-spacing:.12em}
+}
+/* Iteration after screenshot review: tighten utility. */
+#grimoire-room .tool-row-card:first-child{box-shadow:inset 4px 0 0 var(--brand-oxblood),0 6px 18px rgba(0,0,0,.3)}
+@media (max-width:760px){.top-utility .pill-select{max-width:108px}.daily-card-art{width:122px}}

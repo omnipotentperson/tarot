@@ -1,7 +1,7 @@
 {
-  "name": "The Veil \u2014 Tarot & Astrology",
-  "short_name": "The Veil",
-  "description": "Tarot readings, astrology, and divination",
+  "name": "The Decan Ledger — Tarot & Astrology",
+  "short_name": "Decan Ledger",
+  "description": "Free tarot with the working shown, astrology, runes, and a private on-device journal",
   "start_url": "/",
   "id": "/",
   "scope": "/",

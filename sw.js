@@ -1,11 +1,22 @@
-const CACHE = 'the-veil-v7';
-const MAX_RUNTIME_ENTRIES = 140; // core files plus the 78 card images, with headroom
+const CACHE = 'the-decan-ledger-v11'; // bumped 2026-12-17: rooms, runes, ledger modules
+const MAX_RUNTIME_ENTRIES = 140; // core app only (no generated SEO pages precached) plus card images as viewed
 const ASSETS = [
-  './', './styles.css', './app.js', './astrology.js', './manifest.json',
-  './assets/favicon.svg', './assets/card-back.png', './data/reference.json', './data/card-images.json'
+  './', './styles.css', './veil.css', './app.js', './astrology.js', './veil-data.js',
+  './veil-core.js', './veil-features.js', './ledger-core.js', './ledger.js',
+  './brand.js', './ledger.css', './manifest.json',
+  './assets/favicon.svg', './data/reference.json', './data/card-images.json'
 ];
+// Card binaries are absent from the staged copy and may or may not be in
+// the repo at deploy time. cache.addAll rejects the whole install on one
+// 404, which would kill offline use over a card back, so binaries are
+// optional: cached if present, skipped quietly if not. Card art still
+// caches at runtime as it is viewed.
+const OPTIONAL = ['./assets/card-back.png'];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(async cache => {
+    await cache.addAll(ASSETS);
+    await Promise.all(OPTIONAL.map(url => cache.add(url).catch(() => {})));
+  }).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -26,6 +37,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(async cache => { await cache.put(event.request, clone); await trimCache(cache); }).catch(() => {});
       }
       return res;
-    }).catch(() => caches.match('./')))
+    }).catch(() => event.request.mode === 'navigate' ? caches.match('./') : new Response('', { status:504, statusText:'Offline' })))
   );
 });

@@ -27,3 +27,24 @@
 
 /sw.js
   Cache-Control: no-cache
+
+/veil.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/veil-data.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/veil-core.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/veil-features.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/ledger.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/ledger-core.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/ledger.css
+  Cache-Control: public, max-age=0, must-revalidate

@@ -1,8 +1,18 @@
 {
-  // Existing Worker "tarot" (tarot.winstonswonders.com). Static files live
-  // in the repo root; .assetsignore keeps code, tests, and repo clutter out
-  // of the public assets. OPENAI_API_KEY is a dashboard secret and must
-  // never be written here.
+  // Existing Worker "tarot" (tarot.winstonswonders.com), becoming The Decan
+  // Ledger. Static files live in the repo root; .assetsignore keeps code,
+  // tests, and repo clutter out of the public assets.
+  //
+  // STAGED ONLY (2026-12-17) — nothing here has been created or deployed.
+  // thedecanledger.com is registered (expires Dec 17, 2027); DNS/routes for
+  // it are gated and deliberately absent. A Cloudflare zone exists and is
+  // pending nameservers (art / melody, 2026-12-17); no DNS was changed here. Contact email is pending; none is
+  // invented here. OPENAI_API_KEY secret binding was verified present on
+  // Worker "tarot" on Dec 17 by name/type only — never read, no live calls.
+  // Secrets (dashboard or wrangler secret, never in this file, names only):
+  //   OPENAI_API_KEY, LEDGER_VISITOR_SALT, TURNSTILE_SECRET_KEY,
+  //   LEDGER_ANALYTICS_TOKEN
+  // Full gate list: docs/server-gates.md.
   "name": "tarot",
   "main": "worker.js",
   "compatibility_date": "2026-10-19",
@@ -12,7 +22,31 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
+  // Exact AI caps + aggregate analytics. The migration below creates the
+  // Durable Object class on the first deploy that includes it — that deploy
+  // is a gate, not something this staged config has done.
+  "durable_objects": {
+    "bindings": [
+      { "name": "LEDGER_COUNTERS", "class_name": "LedgerCounters" }
+    ]
+  },
+  "migrations": [
+    { "tag": "ledger-counters-v1", "new_sqlite_classes": ["LedgerCounters"] }
+  ],
   "vars": {
-    "OPENAI_MODEL": "gpt-6-luna"
+    "OPENAI_MODEL": "gpt-6-luna",
+    "AI_PROVIDER": "openai",
+    // No durable binding or no visitor salt in production = AI disabled
+    // with local fallback, never uncapped.
+    "AI_REQUIRE_DURABLE_COUNTERS": "true",
+    // Conservative cap-accounting buffer (2x the $0.10/$0.50 per-million
+    // Luna rates checked 2026-12-16), NOT a pricing claim. Verify current
+    // provider pricing and adjust before deploy.
+    "AI_INPUT_USD_PER_MILLION": "0.20",
+    "AI_OUTPUT_USD_PER_MILLION": "1.00",
+    "LEDGER_AGGREGATE_LOGS": "true"
+    // Deliberately absent until Eric chooses: Turnstile keys,
+    // LEDGER_ADMIN_EMAILS, LEDGER_TRUST_CLOUDFLARE_ACCESS,
+    // LEDGER_ALLOWED_ORIGINS, any custom domain/route.
   }
 }

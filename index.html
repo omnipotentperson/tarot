@@ -3,21 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Veil — Tarot & Astrology</title>
-  <meta name="description" content="Tarot readings, astrology, birth charts, transits, sigils, and spiritual reference tools in an installable web app." />
+  <title>The Decan Ledger — Tarot & Astrology</title>
+  <meta name="description" content="Free tarot readings with the working shown, real astrology, runes, and a private on-device journal. No account, no coins, no ads." />
   <meta name="theme-color" content="#c9a84c" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="The Veil" />
-  <meta property="og:title" content="The Veil — Tarot & Astrology" />
+  <meta name="apple-mobile-web-app-title" content="The Decan Ledger" />
+  <meta property="og:title" content="The Decan Ledger — Tarot & Astrology" />
   <meta property="og:description" content="An installable tarot and astrology app with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://tarot.winstonswonders.com/" />
-  <meta property="og:image" content="https://tarot.winstonswonders.com/assets/card-back.png" />
-  <link rel="canonical" href="https://tarot.winstonswonders.com/" />
+  <!-- GATED: thedecanledger.com is registered (expires 2027-12-17;
+       registrar not stated, Domain Guard not active) but DNS has
+       NOT been moved. Do not ship these canonical/OG URLs until Eric
+       confirms DNS points here. Staged build only. -->
+  <meta property="og:url" content="https://thedecanledger.com/" />
+  <!-- OG image: the code-drawn wheel favicon for now. assets/card-back.png
+       is absent from this staged copy (see ASSET_LICENSES.md) and a social
+       card should be the brand, not a card back, anyway. GATE: replace
+       with a real 1200x630 brand card before launch; SVG og:images are
+       ignored by some scrapers, so this is a placeholder, not a finish. -->
+  <meta property="og:image" content="https://thedecanledger.com/assets/favicon.svg" />
+  <link rel="canonical" href="https://thedecanledger.com/" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="The Veil — Tarot & Astrology" />
+  <meta name="twitter:title" content="The Decan Ledger — Tarot & Astrology" />
   <meta name="twitter:description" content="An installable tarot and astrology app with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -25,11 +34,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./veil.css" />
+  <link rel="stylesheet" href="./ledger.css" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "The Veil",
+    "name": "The Decan Ledger",
     "applicationCategory": "LifestyleApplication",
     "operatingSystem": "Any",
     "description": "Tarot readings, astrology, birth charts, transits, sigils, and spiritual reference tools.",
@@ -40,8 +51,10 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header role="banner">
-    <div class="site-title">The Veil</div>
-    <div class="site-sub">Tarot · Astrology · Divination</div>
+    <div id="brandLogo"></div>
+    <div class="site-title">The Decan Ledger</div>
+    <div class="site-sub">Tarot · Astrology · The working shown</div>
+    <p class="current-decan" id="currentDecan"></p>
     <div id="seasonBanner" class="season-banner" aria-live="polite"></div>
   </header>
 
@@ -59,17 +72,15 @@
       <option value="yule">Yule</option>
     </select>
     <button id="installBtn" class="mini-btn hidden" type="button">Install App</button>
+    <button id="searchBtn" class="mini-btn" type="button"><span aria-hidden="true">⌕</span> Search</button>
+    <button id="easeBtn" class="mini-btn" type="button"><span aria-hidden="true">⚙</span> Settings</button>
   </div>
 
   <nav role="navigation" aria-label="Main navigation" id="mainNav">
-    <button class="nav-btn active" data-section="draws" aria-current="page">Readings</button>
-    <button class="nav-btn" data-section="fan">Fan Draw</button>
-    <button class="nav-btn" data-section="library">Card Library</button>
-    <button class="nav-btn" data-section="astrology">Astrology</button>
-    <button class="nav-btn" data-section="birthchart">Birth Chart</button>
-    <button class="nav-btn" data-section="reference">Reference</button>
-    <button class="nav-btn" data-section="sigil">Sigil Forge</button>
-    <button class="nav-btn" data-section="favorites">Favorites</button>
+    <button class="nav-btn active" data-section="today-room" aria-current="page"><span class="nav-icon" aria-hidden="true">☉</span><span>Today</span></button>
+    <button class="nav-btn" data-section="read-room"><span class="nav-icon" aria-hidden="true">✦</span><span>Read</span></button>
+    <button class="nav-btn" data-section="grimoire-room"><span class="nav-icon" aria-hidden="true">❦</span><span>Grimoire</span></button>
+    <button class="nav-btn" data-section="learn-room"><span class="nav-icon" aria-hidden="true">☽</span><span>Learn</span></button>
   </nav>
 
   <main id="main-content">
@@ -78,10 +89,38 @@
       <div class="reading-text"><p>The card and reference data did not arrive, so readings are paused rather than half-working. Check your connection and try again.</p></div>
       <div class="result-actions"><button class="ghost-btn" id="dataRetryBtn" type="button">Retry</button></div>
     </div>
-    <section class="section visible" id="draws" aria-labelledby="readings-title">
+    <section class="section visible" id="today-room" aria-labelledby="today-room-title">
+      <h1 class="section-title" id="today-room-title">Today</h1>
+      <p class="section-desc">One card, the Moon, the season, and where you left off. No streaks — come back when it is useful.</p>
+      <div id="todayRoomContent"></div>
+    </section>
+
+    <section class="section" id="read-room" aria-labelledby="read-room-title">
+      <h1 class="section-title" id="read-room-title">Read</h1>
+      <p class="section-desc">Ask a question, or just draw. Free, complete, private.</p>
+      <div id="readRoomContent"></div>
+    </section>
+
+    <section class="section" id="grimoire-room" aria-labelledby="grimoire-room-title">
+      <h1 class="section-title" id="grimoire-room-title">Grimoire</h1>
+      <p class="section-desc">Your journal, your patterns, your files. On this device unless you export them.</p>
+      <div id="grimoireRoomContent"></div>
+    </section>
+
+    <section class="section" id="learn-room" aria-labelledby="learn-room-title">
+      <h1 class="section-title" id="learn-room-title">Learn</h1>
+      <p class="section-desc">Plain language first, the real term right there so you learn it.</p>
+      <div id="learnRoomContent"></div>
+    </section>
+
+    <section class="section" id="draws" aria-labelledby="readings-title">
       <h1 class="section-title" id="readings-title">Choose Your Spread</h1>
       <p class="section-desc">Select a spread, focus your intention, then draw the cards.</p>
-      <div class="spread-grid" id="spreadGrid"></div>
+      <ol class="steps" id="readingSteps" aria-label="Reading progress">
+        <li data-step="1" class="current">1 · Question</li><li data-step="2">2 · Cards</li><li data-step="3">3 · Reading</li>
+      </ol>
+      <div id="spreadGrid"></div>
+      <div id="customSpreadArea"></div>
       <div class="ornament">— ✦ —</div>
       <div class="form-grid" style="max-width:700px">
         <div class="form-group" style="grid-column:1/-1">
@@ -89,15 +128,17 @@
           <textarea id="intentionInput" maxlength="500" placeholder="What question or situation guides this reading?"></textarea>
         </div>
       </div>
+      <div id="questionTools"></div>
+      <div id="aiControls"></div>
       <div id="relationshipTools" class="relationship-tools hidden">
         <div class="form-grid" style="max-width:700px">
           <div class="form-group">
             <label for="relationshipIdA">First Reading ID</label>
-            <input type="text" id="relationshipIdA" placeholder="e.g. VEIL-A1B2C3D4" />
+            <input type="text" id="relationshipIdA" placeholder="e.g. LEDGER-A1B2C3D4 (old VEIL- IDs work)" />
           </div>
           <div class="form-group">
             <label for="relationshipIdB">Second Reading ID</label>
-            <input type="text" id="relationshipIdB" placeholder="e.g. VEIL-E5F6G7H8" />
+            <input type="text" id="relationshipIdB" placeholder="e.g. LEDGER-E5F6G7H8" />
           </div>
         </div>
         <p class="center meta-copy">Relationship draws can weave two saved readings into the interpretation when both IDs are found on this device.</p>
@@ -109,6 +150,8 @@
         </label>
         <p class="meta-copy" id="chartSummaryState" aria-live="polite"></p>
       </div>
+      <div id="cutChoice"></div>
+      <div id="safetyNotice"></div>
       <div class="center"><button class="draw-btn" id="drawBtn" type="button">✦ Draw the Cards ✦</button></div>
       <div class="cards-area" id="cardsArea"></div>
       <div class="reading-panel hidden" id="readingPanel">
@@ -119,14 +162,47 @@
         <button class="ghost-btn hidden" id="printReadingBtn" type="button">Print Reading</button>
         <button class="ghost-btn hidden" id="shareReadingBtn" type="button">Share Reading Link</button>
         <button class="ghost-btn hidden" id="copyReadingBtn" type="button">Copy Reading</button>
-        <button class="ghost-btn hidden" id="deeperReadingBtn" type="button">Regenerate Deeper Reading</button>
+        <button class="ghost-btn hidden" id="simplerReadingBtn" type="button">Explain Simpler</button>
+        <button class="ghost-btn hidden" id="deeperReadingBtn" type="button">Go Deeper</button>
       </div>
+      <div id="readingShareTools"></div>
+      <div id="readingTools"></div>
       <div id="historyPanel" class="reading-panel hidden">
         <div class="reading-panel-title">✦ Saved Readings</div>
-        <p class="meta-copy">Up to 25 readings, including AI text, are saved only in this browser on this device. Nothing is stored on a server. Clear them any time.</p>
+        <p class="meta-copy">Up to 200 readings, including AI text and journal notes, are saved only in this browser on this device. Nothing is stored on a server. Journaled readings are never pruned first — export your grimoire any time.</p>
         <div id="historyList"></div>
         <div class="result-actions"><button class="ghost-btn" id="clearHistoryBtn" type="button">Clear Saved Readings</button></div>
       </div>
+    </section>
+
+    <section class="section" id="physical" aria-labelledby="physical-title">
+      <h2 class="section-title" id="physical-title">Your Physical Deck</h2>
+      <p class="section-desc">Shuffle real cards, lay them out, and enter what you drew. Your deck, its interview, and its outcomes stay with you here.</p>
+      <div id="physicalContent"></div>
+    </section>
+
+    <section class="section" id="today" aria-labelledby="today-title">
+      <h2 class="section-title" id="today-title">Today in the Sky</h2>
+      <p class="section-desc">The actual turning points, the Moon, and — with a chart cast — your own transits. Windows to reflect in, not promises.</p>
+      <div id="todayContent"></div>
+    </section>
+
+    <section class="section" id="journal" aria-labelledby="journal-title">
+      <h2 class="section-title" id="journal-title">Outcome Journal</h2>
+      <p class="section-desc">What you thought first, what would count as it playing out, and what actually happened. Only on this device.</p>
+      <div id="journalContent"></div>
+    </section>
+
+    <section class="section" id="builder" aria-labelledby="builder-title">
+      <h2 class="section-title" id="builder-title">Spread Builder</h2>
+      <p class="section-desc">Build a spread with a plain form — no dragging. Share it as a link or a file, then read with it here or with real cards.</p>
+      <div id="builderContent"></div>
+    </section>
+
+    <section class="section" id="grimoire" aria-labelledby="grimoire-title">
+      <h2 class="section-title" id="grimoire-title">Your Grimoire</h2>
+      <p class="section-desc">Everything you have saved, portable: a restorable file, plain Markdown, print, or an encrypted backup only your passphrase opens.</p>
+      <div id="grimoireContent"></div>
     </section>
 
     <section class="section" id="fan" aria-labelledby="fan-title">
@@ -251,11 +327,11 @@
       <h2 class="section-title" id="reference-title">Reference Guide</h2>
       <p class="section-desc">Cleaned, searchable reference notes for ritual work and study.</p>
       <div class="ref-tabs">
-        <button class="ref-tab active" data-ref-tab="candles">🕯 Candles</button>
-        <button class="ref-tab" data-ref-tab="crystals">💎 Crystals</button>
-        <button class="ref-tab" data-ref-tab="herbs">🌿 Herbs</button>
-        <button class="ref-tab" data-ref-tab="oils">🧴 Oils</button>
-        <button class="ref-tab" data-ref-tab="deities">⚡ Deities</button>
+        <button class="ref-tab active" data-ref-tab="candles">Candles</button>
+        <button class="ref-tab" data-ref-tab="crystals">Crystals</button>
+        <button class="ref-tab" data-ref-tab="herbs">Herbs</button>
+        <button class="ref-tab" data-ref-tab="oils">Oils</button>
+        <button class="ref-tab" data-ref-tab="deities">Deities</button>
       </div>
       <div class="library-controls"><input class="lib-search" id="refSearch" type="search" placeholder="Search this section..." aria-label="Search reference entries" /></div>
       <div class="result-actions"><button class="ghost-btn" id="printReferenceBtn" type="button">Print Current Reference View</button></div>
@@ -297,6 +373,47 @@
       <div class="result-actions"><button class="ghost-btn" id="printFavoritesBtn" type="button">Print Favorites</button></div>
       <div id="favoritesContent"></div>
     </section>
+    <section class="section" id="runes" aria-labelledby="runes-title">
+      <h2 class="section-title" id="runes-title">Runes</h2>
+      <p class="section-desc">The 24 Elder Futhark runes, in plain words. No blank rune in the historical set.</p>
+      <div id="runesContent"></div>
+    </section>
+
+    <section class="section" id="mirror" aria-labelledby="mirror-title">
+      <h2 class="section-title" id="mirror-title">The Mirror</h2>
+      <p class="section-desc">What your own readings actually contain. Counting only, on this device, caveats included.</p>
+      <div id="mirrorContent"></div>
+    </section>
+
+    <section class="section" id="study" aria-labelledby="study-title">
+      <h2 class="section-title" id="study-title">Study</h2>
+      <p class="section-desc">A short path, calm practice, a glossary, and a tutor that only quotes this site.</p>
+      <div id="studyContent"></div>
+    </section>
+
+    <section class="section" id="search" aria-labelledby="search-title">
+      <h2 class="section-title" id="search-title">Search</h2>
+      <p class="section-desc">Cards, spreads, reference, glossary, runes, tools, and your journal when it is unlocked.</p>
+      <div id="searchContent"></div>
+    </section>
+
+    <section class="section" id="settings" aria-labelledby="settings-title">
+      <h2 class="section-title" id="settings-title">Settings</h2>
+      <p class="section-desc">Display, motion, tone, and the journal lock. Saved on this device.</p>
+      <div id="settingsContent"></div>
+    </section>
+
+    <section class="section" id="trust" aria-labelledby="trust-title">
+      <h2 class="section-title" id="trust-title">How it works</h2>
+      <p class="section-desc">The math, the randomness, when AI is used, what is stored, and what nobody can promise.</p>
+      <div id="trustContent"></div>
+    </section>
+
+    <section class="section" id="safety" aria-labelledby="safety-title">
+      <h2 class="section-title" id="safety-title">Support and safety</h2>
+      <p class="section-desc">Real people, verified links, no tracking of who reads this page.</p>
+      <div id="safetyContent"></div>
+    </section>
   </main>
 
   <div class="modal-overlay" id="cardModal" role="dialog" aria-modal="true" aria-labelledby="modalName">
@@ -307,7 +424,10 @@
         <div>
           <h3 id="modalName" class="section-title" style="text-align:left;margin:0 0 6px;font-size:1.2rem"></h3>
           <div id="modalBadges" style="margin-bottom:12px"></div>
+          <p id="modalContext"></p>
           <p id="modalDesc" class="meta-copy"></p>
+          <p id="modalLong" class="long-desc"></p>
+          <div id="modalDepth" class="modal-depth"></div>
         </div>
       </div>
       <div class="reading-text">
@@ -325,20 +445,56 @@
   </div>
 
   <footer>
-    <div style="margin-bottom:16px">
-      The Veil · Tarot and Astrology · Downloadable home-screen web app · For entertainment and personal reflection only
+    <div id="brandSeal"></div>
+    <div class="footer-links">
+      <button type="button" class="mini-btn" data-footer-go="trust">How it works</button>
+      <button type="button" class="mini-btn" data-footer-go="safety">Support and safety</button>
+      <button type="button" class="mini-btn" data-footer-go="settings">Settings</button>
+    </div>
+    <div class="footer-links" style="margin-top:8px">
+      <a class="mini-btn" href="./privacy.html">Privacy</a>
+      <a class="mini-btn" href="./terms.html">Terms</a>
+      <a class="mini-btn" href="./accessibility.html">Accessibility</a>
+      <a class="mini-btn" href="./help.html">Help</a>
+      <a class="mini-btn" href="./credits.html">Credits</a>
+    </div>
+    <div style="margin:14px 0 16px">
+      The Decan Ledger · Tarot and Astrology · For entertainment and personal reflection only · 18+
     </div>
     <div style="margin-bottom:10px;font-family:'Cinzel',serif;font-size:0.7rem;letter-spacing:0.25em;color:var(--gold-dim)">
-      SUPPORT THE VEIL
+      SUPPORT THE DECAN LEDGER
     </div>
     <div class="support-links">
-      <a href="https://cash.app/$toyz4me" target="_blank" rel="noopener">✦ CashApp</a>
-      <a href="https://venmo.com/u/whatsina_name" target="_blank" rel="noopener">✦ Venmo</a>
-      <a href="https://www.paypal.me/thefunkodeity" target="_blank" rel="noopener">✦ PayPal</a>
+      <a href="https://cash.app/$toyz4me" target="_blank" rel="noopener">CashApp</a>
+      <a href="https://venmo.com/u/whatsina_name" target="_blank" rel="noopener">Venmo</a>
+      <a href="https://www.paypal.me/thefunkodeity" target="_blank" rel="noopener">PayPal</a>
     </div>
   </footer>
 
+  <div id="ageGate" class="age-gate hidden" role="dialog" aria-modal="true" aria-labelledby="ageGateTitle">
+    <div class="age-gate-box">
+      <h2 id="ageGateTitle" class="section-title">The Decan Ledger</h2>
+      <p>Tarot, astrology, and runes for personal reflection. This site is for adults.</p>
+      <div class="result-actions">
+        <button type="button" class="draw-btn" id="ageConfirmBtn">I am 18 or older</button>
+      </div>
+      <p class="meta-copy">Remembered on this device only. No account, no ID, nothing sent anywhere.</p>
+      <div class="result-actions">
+        <button type="button" class="ghost-btn" id="ageSafetyBtn">Support and safety</button>
+      </div>
+      <div id="ageSafetyContent" class="hidden"></div>
+    </div>
+  </div>
+  <div id="printSheet" class="hidden"></div>
+
+  <datalist id="cardNames"></datalist>
   <script src="./astrology.js"></script>
+  <script src="./veil-data.js"></script>
+  <script src="./veil-core.js"></script>
   <script src="./app.js"></script>
+  <script src="./ledger-core.js"></script>
+  <script src="./brand.js"></script>
+  <script src="./veil-features.js"></script>
+  <script src="./ledger.js"></script>
 </body>
 </html>
