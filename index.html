@@ -13,6 +13,9 @@
   <meta property="og:title" content="The Veil — Tarot & Astrology" />
   <meta property="og:description" content="An installable tarot and astrology app with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://tarot.winstonswonders.com/" />
+  <meta property="og:image" content="https://tarot.winstonswonders.com/assets/card-back.png" />
+  <link rel="canonical" href="https://tarot.winstonswonders.com/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="The Veil — Tarot & Astrology" />
   <meta name="twitter:description" content="An installable tarot and astrology app with readings, birth charts, seasonal themes, sigils, and a spiritual reference library." />
@@ -59,7 +62,7 @@
   </div>
 
   <nav role="navigation" aria-label="Main navigation" id="mainNav">
-    <button class="nav-btn active" data-section="draws">Readings</button>
+    <button class="nav-btn active" data-section="draws" aria-current="page">Readings</button>
     <button class="nav-btn" data-section="fan">Fan Draw</button>
     <button class="nav-btn" data-section="library">Card Library</button>
     <button class="nav-btn" data-section="astrology">Astrology</button>
@@ -70,6 +73,11 @@
   </nav>
 
   <main id="main-content">
+    <div id="dataError" class="reading-panel hidden" role="alert" style="max-width:700px;margin:24px auto">
+      <div class="reading-panel-title">✦ The deck could not be loaded</div>
+      <div class="reading-text"><p>The card and reference data did not arrive, so readings are paused rather than half-working. Check your connection and try again.</p></div>
+      <div class="result-actions"><button class="ghost-btn" id="dataRetryBtn" type="button">Retry</button></div>
+    </div>
     <section class="section visible" id="draws" aria-labelledby="readings-title">
       <h1 class="section-title" id="readings-title">Choose Your Spread</h1>
       <p class="section-desc">Select a spread, focus your intention, then draw the cards.</p>
@@ -78,7 +86,7 @@
       <div class="form-grid" style="max-width:700px">
         <div class="form-group" style="grid-column:1/-1">
           <label for="intentionInput">Focus your intention</label>
-          <textarea id="intentionInput" placeholder="What question or situation guides this reading?"></textarea>
+          <textarea id="intentionInput" maxlength="500" placeholder="What question or situation guides this reading?"></textarea>
         </div>
       </div>
       <div id="relationshipTools" class="relationship-tools hidden">
@@ -94,6 +102,13 @@
         </div>
         <p class="center meta-copy">Relationship draws can weave two saved readings into the interpretation when both IDs are found on this device.</p>
       </div>
+      <div class="chart-toggle">
+        <label class="chart-toggle-label" for="chartSummaryToggle">
+          <input type="checkbox" id="chartSummaryToggle" checked />
+          <span>Include my same-session chart summary in readings</span>
+        </label>
+        <p class="meta-copy" id="chartSummaryState" aria-live="polite"></p>
+      </div>
       <div class="center"><button class="draw-btn" id="drawBtn" type="button">✦ Draw the Cards ✦</button></div>
       <div class="cards-area" id="cardsArea"></div>
       <div class="reading-panel hidden" id="readingPanel">
@@ -103,10 +118,14 @@
       <div class="result-actions">
         <button class="ghost-btn hidden" id="printReadingBtn" type="button">Print Reading</button>
         <button class="ghost-btn hidden" id="shareReadingBtn" type="button">Share Reading Link</button>
+        <button class="ghost-btn hidden" id="copyReadingBtn" type="button">Copy Reading</button>
+        <button class="ghost-btn hidden" id="deeperReadingBtn" type="button">Regenerate Deeper Reading</button>
       </div>
       <div id="historyPanel" class="reading-panel hidden">
         <div class="reading-panel-title">✦ Saved Readings</div>
+        <p class="meta-copy">Up to 25 readings, including AI text, are saved only in this browser on this device. Nothing is stored on a server. Clear them any time.</p>
         <div id="historyList"></div>
+        <div class="result-actions"><button class="ghost-btn" id="clearHistoryBtn" type="button">Clear Saved Readings</button></div>
       </div>
     </section>
 
@@ -153,6 +172,7 @@
         <div id="moonName" class="zodiac-name" style="font-size:1.1rem"></div>
         <div id="moonDesc" class="zodiac-dates"></div>
       </div>
+      <div class="energy-panel"><div class="energy-title">✦ Equinoxes &amp; Solstices</div><div id="seasonReference" class="reading-text"></div></div>
       <div class="form-grid" style="max-width:420px">
         <div class="form-group" style="grid-column:1/-1">
           <label for="birthdayInput">Date of Birth</label>
@@ -281,7 +301,7 @@
 
   <div class="modal-overlay" id="cardModal" role="dialog" aria-modal="true" aria-labelledby="modalName">
     <div class="modal-box">
-      <button class="modal-close" type="button" data-close-modal="card">×</button>
+      <button class="modal-close" type="button" data-close-modal="card" aria-label="Close card details">×</button>
       <div class="modal-card-header">
         <div class="modal-img-wrap" id="modalImg"><span class="card-no-img">✦</span></div>
         <div>
@@ -299,7 +319,7 @@
 
   <div class="ref-modal-overlay" id="refModal" role="dialog" aria-modal="true" aria-labelledby="refModalTitle">
     <div class="ref-modal-box">
-      <button class="modal-close" type="button" data-close-modal="ref">×</button>
+      <button class="modal-close" type="button" data-close-modal="ref" aria-label="Close reference details">×</button>
       <div id="refModalBody"></div>
     </div>
   </div>
@@ -320,37 +340,5 @@
 
   <script src="./astrology.js"></script>
   <script src="./app.js"></script>
-  <script>
-document.addEventListener('DOMContentLoaded', function(){
-  try {
-    // find each rising row first cell and convert to a clickable link if it contains a time
-    document.querySelectorAll('#bcRisingRows td:first-child').forEach(function(td){
-      var text = td.textContent || td.innerText || '';
-      var m = text.match(/\b(\d{2}:\d{2})\b/);
-      var time = m ? m[1] : null;
-      if(!time) return;
-      var a = document.createElement('a');
-      a.href = '#';
-      a.className = 'rising-link';
-      a.setAttribute('data-time', time);
-      a.setAttribute('role', 'button');
-      a.setAttribute('aria-label', 'Set birth time to ' + time);
-      a.innerHTML = td.innerHTML;
-      td.innerHTML = '';
-      td.appendChild(a);
-      a.addEventListener('click', function(e){
-        e.preventDefault();
-        var timeInput = document.querySelector('#bcTime');
-        if(timeInput) timeInput.value = time;
-        var submit = document.querySelector('#bcSubmit');
-        if(submit) submit.click();
-        else if(typeof generateBirthChart === 'function') generateBirthChart();
-      });
-    });
-  } catch(e){
-    console.warn('Rising-link script error', e);
-  }
-});
-  </script>
 </body>
 </html>

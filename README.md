@@ -1,6 +1,6 @@
 # The Veil — Tarot, Astrology & Esoteric Grimoire
 
-The Veil is an offline-capable Progressive Web Application (PWA) designed for tarot divination, natal astrology calculations, planetary transit tracking, and personal reflection. Hosted on Cloudflare Pages and powered by local ephemeris mathematics and local Rider-Waite-Smith illustrations.
+The Veil is an offline-capable Progressive Web Application (PWA) designed for tarot divination, natal astrology calculations, planetary transit tracking, and personal reflection. Hosted as a Cloudflare Worker with static assets and powered by local ephemeris mathematics and local Rider-Waite-Smith illustrations.
 
 ---
 
@@ -34,8 +34,8 @@ The Veil is an offline-capable Progressive Web Application (PWA) designed for ta
 * assets/favicon.svg: Application icon and PWA maskable icon.
 * data/card-images.json: Mapping file connecting card names to local file paths.
 * data/reference.json: Esoteric database for candles, deities, herbs, and crystals.
-* functions/_middleware.js: Edge routing that normalizes /index.html and routes 404s.
-* functions/api/ai-reading.js: Edge proxy calling OpenAI securely with server-side secrets.
+* worker.js + wrangler.jsonc: Worker entry and config. Serves the static assets and routes /api/ai-reading. Without these, `wrangler deploy` refuses this layout (the 2026-12-14 build failed that way).
+* functions/api/ai-reading.js: Structured reading handler imported by worker.js. The client sends card names and enumerated context; the prompt is built server-side from data/reference.json. It is not a message proxy.
 * scripts/download-cards.sh: Downloader script with rate-limit avoidance and backoff.
 * _headers: Security headers and Content Security Policy (CSP).
 * app.js: Core UI wiring, card rendering, and event delegation.
@@ -96,15 +96,15 @@ The astrology.js script calculates positions without external paid APIs:
 Caching is handled by sw.js:
 * Install Phase: Caches core HTML, CSS, JavaScript, manifest, and data files.
 * Activate Phase: Deletes any old cache version that does not match the current cache name.
-* Cache Busting: To force all users to fetch new updates, increment CACHE in sw.js (e.g. from the-veil-v5 to the-veil-v6).
+* Cache Busting: To force all users to fetch new updates, increment CACHE in sw.js.
 
 ---
 
 ## 7. Cloudflare Edge Routing
 
-* Root URL: https://tarot.erizzel.workers.dev/
-* Functions Middleware: Rewrites /index.html to / to prevent Android PWA launch crashes, and serves 404.html when an invalid URL is requested.
-* AI Proxy: /api/ai-reading accepts requests and forwards them to OpenAI using encrypted secrets (api_key and ai_model) configured in Cloudflare.
+* Root URL: https://tarot.winstonswonders.com/ (Worker "tarot", deployed by Cloudflare Builds from main with `npx wrangler deploy`).
+* Static assets: repo root, minus .assetsignore. Unknown paths serve 404.html via not_found_handling.
+* AI endpoint: POST /api/ai-reading accepts structured card/chart data only and builds the OpenAI prompt server-side. OPENAI_MODEL is a plain var in wrangler.jsonc (gpt-6-luna); OPENAI_API_KEY must be set as a Cloudflare dashboard secret — without it the endpoint returns 503 and the site uses its integrated local reading.
 
 ---
 
@@ -148,4 +148,4 @@ Use the CSS variables defined in styles.css:
 * Only three cards display locally:
   Increment the cache version in sw.js and push to main. In Chrome, visit chrome://serviceworker-internals/, find the domain, tap Unregister, and reload.
 * Custom 404 not loading:
-  Ensure functions/_middleware.js intercepts 404 statuses and serves /404.html from context.env.ASSETS.
+  Check not_found_handling in wrangler.jsonc; there is no middleware file.

@@ -7,7 +7,7 @@
 - `astrology.js` handles chart math, moon phase, zodiac helpers, and wheel generation. All positions validated against the `astronomy-engine` reference library (≤0.1° for planets/Sun/ascendant/MC; Moon ≤0.9° from the truncated perturbation series).
 - `data/reference.json` stores the reference library, candle colors, and the full 78-card `fullDeck` (real upright/reversed meanings for every card — no network needed).
 - `sw.js` makes the app installable and caches core files for offline use. Bump `CACHE` version when shipping changes.
-- `functions/api/ai-reading.js` is a Cloudflare Pages Function: POSTs interpretation prompts to OpenAI. Needs `OPENAI_API_KEY` env var; model via `OPENAI_MODEL` (default `gpt-4.1-nano`, cheapest — check current availability, it was slated for retirement 2026-10-23). The client degrades gracefully when the endpoint is absent (local dev) or unconfigured.
+- `worker.js` + `wrangler.jsonc` make this a Worker with static assets; `functions/api/ai-reading.js` is the structured handler it imports (card names in, prompt built server-side — never a message proxy). `OPENAI_MODEL=gpt-6-luna` is a plain var in wrangler.jsonc; `OPENAI_API_KEY` must be a dashboard secret. The client degrades gracefully when the endpoint is absent or unconfigured. Equinox/solstice instants are computed in astrology.js from apparent solar longitude (Meeus, ~10 min), and the Auto theme turns at them.
 
 ## Key math notes (astrology.js)
 - Orbital elements use days since **2000 Jan 0.0** (`daysSinceJ2000` subtracts 10956), not J2000.
@@ -16,8 +16,8 @@
 - Birth-chart timezones come from `timeapi.io` (IANA zone for the coordinates) with `Intl`-based DST-aware conversion. Falls back to the viewer's timezone, then UTC. No birth time → `risingByTime()` table instead of a wheel.
 
 ## Cost controls for AI readings
-- Server-side `max_tokens: 550` cap (client's value is ignored), input length caps, per-IP rate limit (20/hour, in-memory).
-- Rough cost: ~$0.0003 per reading → ~3,300 readings per $1 on gpt-4.1-nano.
+- Server-side `max_completion_tokens: 1100` cap including low reasoning effort (client's value is ignored), input length caps, per-IP rate limit (20/hour, in-memory).
+- At the $0.10/$0.50 per-1M-token Luna rates checked 2026-12-16, even a full-cap reading is well under a tenth of a cent before any host costs.
 
 ## Why this rebuild is safer
 - No inline `onclick` handlers (except the print popup, which is a separate document).

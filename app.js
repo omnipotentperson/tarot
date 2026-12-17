@@ -33,7 +33,18 @@ function loadJSON(key, fallback){ try { return JSON.parse(localStorage.getItem(k
 function saveJSON(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
 function $(sel, root=document){ return root.querySelector(sel); }
 function $$(sel, root=document){ return Array.from(root.querySelectorAll(sel)); }
-function escapeHtml(str=''){ return str.replace(/[&<>"]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s])); }
+function escapeHtml(str=''){ return String(str).replace(/[&<>\"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+function safeImageUrl(url=''){
+  // Card art is either a bundled asset or the Wikimedia fallback built in
+  // this file. Anything else (shared links, tampered storage) is dropped.
+  const u = String(url || '');
+  return (/^assets\/[A-Za-z0-9._\/-]+$/.test(u) && !u.includes('..')) ||
+    u.startsWith('https://commons.wikimedia.org/wiki/Special:FilePath/') ? u : '';
+}
+function bindActivatable(el, fn){
+  el.addEventListener('click', fn);
+  el.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); fn(e); } });
+}
 function slugify(s=''){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
 function sample(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function shuffle(arr){ const copy=[...arr]; for(let i=copy.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [copy[i],copy[j]]=[copy[j],copy[i]]; } return copy; }
@@ -56,8 +67,18 @@ function findReadingByIdentifier(id){
 }
 
 async function init(){
-  await loadCardImageMap();
-  await loadReferenceData();
+  initSeasonTheme();
+  updateChartSummaryToggle();
+  try {
+    await loadCardImageMap();
+    await loadReferenceData();
+  } catch(e) {
+    console.error(e);
+    const box = $('#dataError');
+    if(box){ box.classList.remove('hidden'); $('#dataRetryBtn')?.addEventListener('click', () => location.reload(), {once:true}); }
+    return;
+  }
+  $('#dataError')?.classList.add('hidden');
   bindEvents();
   setupRisingRowDelegation();
   renderSpreadCards();
@@ -65,12 +86,16 @@ async function init(){
   renderReference();
   renderFavorites();
   renderHistory();
-  initSeasonTheme();
   initTodayEnergy();
   initMoonWidget();
-  maybeHandleSharedReading();
+  renderSeasonReference();
+  if(!maybeHandleSharedReading()) openSectionFromHash();
   registerServiceWorker();
   buildInitialFan();
+}
+function openSectionFromHash(){
+  const id = location.hash.replace('#','');
+  if(['draws','fan','library','astrology','birthchart','reference','sigil','favorites'].includes(id)) showSection(id, $(`[data-section="${id}"]`), false);
 }
 
 async function loadCardImageMap(){
@@ -86,8 +111,10 @@ async function loadCardImageMap(){
 
 async function loadReferenceData(){
   const refRes = await fetch('./data/reference.json');
+  if(!refRes.ok) throw new Error(`Reference data failed to load (${refRes.status})`);
   APP.data = await refRes.json();
   APP.tarotDeck = (APP.data.fullDeck || APP.data.fallbackDeck || []).map(normalizeCard);
+  if(APP.tarotDeck.length < 22) throw new Error('Reference data arrived incomplete');
 }
 
 function normalizeCard(card){
@@ -194,21 +221,30 @@ function bindEvents(){
   $('#printChartBtn').addEventListener('click', () => printSection('birthchart', 'Birth Chart'));
   $('#printFavoritesBtn').addEventListener('click', () => printSection('favorites', 'Favorites'));
   $('#printFanBtn').addEventListener('click', () => printSection('fan', 'Fan Draw'));
-  $('#themeMode').addEventListener('change', e => applySeasonTheme(e.target.value));
   $$('#cardModal [data-close-modal], #refModal [data-close-modal]').forEach(btn => btn.addEventListener('click', closeModals));
   $('#cardModal').addEventListener('click', e => { if(e.target.id==='cardModal') closeModals(); });
   $('#refModal').addEventListener('click', e => { if(e.target.id==='refModal') closeModals(); });
+  $('#copyReadingBtn')?.addEventListener('click', copyReading);
+  $('#deeperReadingBtn')?.addEventListener('click', regenerateDeeperReading);
+  $('#clearHistoryBtn')?.addEventListener('click', clearHistory);
+  $('#chartSummaryToggle')?.addEventListener('change', updateChartSummaryToggle);
+  document.addEventListener('keydown', handleModalKeys);
   $('#installBtn').addEventListener('click', installApp);
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); APP.deferredPrompt = e; $('#installBtn').classList.remove('hidden');
   });
 }
 
-function showSection(id, btn){
+function showSection(id, btn, updateHash=true){
   $$('.section').forEach(s => s.classList.toggle('visible', s.id===id));
-  $$('.nav-btn').forEach(b => b.classList.toggle('active', b===btn || b.dataset.section===id));
+  $$('.nav-btn').forEach(b => {
+    const on = b===btn || b.dataset.section===id;
+    b.classList.toggle('active', on);
+    if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  if(updateHash && !location.hash.startsWith('#reading=')) history.replaceState(null,'',`#${id}`);
   if(id === 'fan' && !$('#fanWrapper').children.length) buildInitialFan();
-  sectionEl(id).scrollIntoView({behavior:'smooth', block:'start'});
+  sectionEl(id).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'});
 }
 
 function renderSpreadCards(){
@@ -233,10 +269,43 @@ function buildCardMarkup(draw, position=''){
   return `<div class="tarot-card-wrap">
     ${position ? `<div class="meta-copy" style="margin-bottom:6px;font-family:Cinzel,serif;letter-spacing:.15em;text-transform:uppercase">${escapeHtml(position)}</div>`:''}
     <div class="tarot-card-inner ${draw.reversed ? 'reversed' : ''}" role="button" tabindex="0" aria-label="${escapeHtml(draw.card.name)}" data-card-name="${escapeHtml(draw.card.name)}">
-      <div class="card-img-wrap">${draw.card.image ? `<img src="${draw.card.image}" alt="${escapeHtml(draw.card.name)}" loading="lazy" />` : `<span class="card-no-img">✧</span>`}</div>
+      <div class="card-img-wrap">${safeImageUrl(draw.card.image) ? `<img src="${escapeHtml(safeImageUrl(draw.card.image))}" alt="${escapeHtml(draw.card.name)}" loading="lazy" decoding="async" width="114" height="190" />` : `<span class="card-no-img">✧</span>`}</div>
       <div class="card-name-tag">${escapeHtml(draw.card.name)}${draw.reversed ? `<span class="reversed-tag">Reversed</span>`:''}</div>
     </div>
   </div>`;
+}
+
+// --- Same-session chart summary toggle -----------------------------------
+// Default on, because a reading should use the information available, but
+// always visible and always the visitor's call. Summary only: Sun, Moon,
+// Rising, and current transit aspects. Birth date, time, and city never
+// leave this page, and with no chart this session there is nothing to add.
+function chartSummaryEnabled(){ const el = $('#chartSummaryToggle'); return el ? el.checked : true; }
+function chartSummaryPayload(){
+  const chart = APP.currentChart;
+  if(!chartSummaryEnabled() || !chart?.natal?.length) return null;
+  const sun = chart.natal.find(p=>p.name==='Sun');
+  const moon = chart.natal.find(p=>p.name==='Moon');
+  if(!sun || !moon) return null;
+  return {
+    sun: sun.sign, moon: moon.sign,
+    rising: chart.ascLon == null ? null : AstrologyEngine.signOf(chart.ascLon).name,
+    aspects: (chart.aspects || []).slice(0,5).map(x => ({transit:x.transit, aspect:x.aspect, natal:x.natal, orb:Math.round(x.orb*10)/10}))
+  };
+}
+function updateChartSummaryToggle(){
+  const state = $('#chartSummaryState');
+  if(!state) return;
+  const has = Boolean(APP.currentChart?.natal?.length);
+  state.textContent = !has
+    ? 'No chart cast this session yet, so readings use the cards and current sky only. Cast a chart first if you want it woven in.'
+    : chartSummaryEnabled()
+      ? 'On: readings include your Sun, Moon, Rising, and current transit aspects. Never your birth date, time, or city.'
+      : 'Off: your chart stays out of readings entirely.';
+}
+function chartSummarySentence(summary){
+  if(!summary) return '';
+  return ` Your chart is part of the weather here — Sun in ${summary.sun}, Moon in ${summary.moon}${summary.rising ? `, Rising ${summary.rising}` : ''} — supporting context only; the drawn cards lead.`;
 }
 
 async function drawSpread(){
@@ -247,12 +316,15 @@ async function drawSpread(){
   $('#cardsArea').innerHTML = deck.map((draw, i) => buildCardMarkup(draw, cfg.positions[i])).join('');
   bindRenderedCards($('#cardsArea'), deck);
   const publicId = createReadingId();
-  const interpretation = createTarotReading(APP.currentSpread, deck, cfg.positions, intention, relationshipContext, publicId);
+  const chartSummary = chartSummaryPayload();
+  const interpretation = createTarotReading(APP.currentSpread, deck, cfg.positions, intention, relationshipContext, publicId, chartSummary);
   $('#readingText').innerHTML = interpretation;
   $('#readingPanel').classList.remove('hidden');
   $('#printReadingBtn').classList.remove('hidden');
   $('#shareReadingBtn').classList.remove('hidden');
-  APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: APP.currentSpread, positions: cfg.positions, draws: deck, intention, relationshipContext, interpretation };
+  $('#copyReadingBtn')?.classList.remove('hidden');
+  $('#deeperReadingBtn')?.classList.remove('hidden');
+  APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: APP.currentSpread, positions: cfg.positions, draws: deck, intention, relationshipContext, chartSummary, interpretation };
   APP.readings.unshift(APP.currentReading);
   APP.readings = APP.readings.slice(0, 25);
   saveJSON(STORAGE_KEYS.readings, APP.readings);
@@ -267,7 +339,7 @@ function collectRelationshipContext(){
   return { first, second };
 }
 
-function createTarotReading(spreadType, draws, positions, intention, relationshipContext=null, publicId=''){
+function createTarotReading(spreadType, draws, positions, intention, relationshipContext=null, publicId='', chartSummary=null){
   const idLine = publicId ? `<p><strong>Reading ID:</strong> ${escapeHtml(publicId)}</p>` : '';
   const opener = intention ? `<p><strong>Intention:</strong> ${escapeHtml(intention)}</p>` : '';
   const relationshipLine = relationshipContext ? relationshipContextSummary(relationshipContext) : '';
@@ -276,98 +348,165 @@ function createTarotReading(spreadType, draws, positions, intention, relationshi
     const meaning = d.reversed ? d.card.meaning_rev : d.card.meaning_up;
     return `<p><strong>${escapeHtml(pos)} — ${escapeHtml(d.card.name)}${d.reversed ? ' (Reversed)' : ''}:</strong> ${escapeHtml(meaning)}</p>`;
   }).join('');
-  const synthesis = tarotSynthesis(spreadType, draws, intention, relationshipContext);
-  return `${idLine}${opener}${relationshipLine}${parts}<p><strong>Synthesis:</strong> ${escapeHtml(synthesis)}</p>`;
+  const synthesis = tarotSynthesis(spreadType, draws, intention, relationshipContext, positions, chartSummary);
+  return `${idLine}${opener}${relationshipLine}${paragraphsToHtml(synthesis)}<p><strong>Card notes:</strong></p>${parts}`;
 }
 function relationshipContextSummary(context){
   const found = [context.first, context.second].filter(Boolean);
   return `<p><strong>Linked readings:</strong> ${found.map(reading => escapeHtml(readingIdentifier(reading))).join(' · ')}</p>`;
 }
-function tarotSynthesis(spreadType, draws, intention, relationshipContext=null){
-  const names = draws.map(d=>d.card.name).join(', ');
-  const revs = draws.filter(d=>d.reversed).length;
-  const revNote = revs > draws.length/2
-    ? 'Reversals dominate here — read this as a clearing first and an advance second.'
-    : (revs > 0 ? `Note the ${revs} reversal${revs>1?'s':''}: friction worth naming, not fearing.` : 'All cards upright: the current is with you.');
-  const spreadMap = {
-    single:'Let this card be a lantern, not a verdict. Read its image, suit, and orientation as one focused instruction for the next step.',
-    three:'Read the spread as a thread: the first card names the root, the second names the living moment, and the third names the gate opening ahead.',
-    celtic:'Treat the Celtic Cross as a layered map. Give each position its own dignity before weaving the cross, staff, hopes, and outcome into one counsel.',
-    horseshoe:'The Horseshoe is a pattern-reading spread. Let the past, hidden influence, obstacle, and course of action show where the current is carrying the querent.',
-    relationship:'Read both people as whole souls, then read the space between them. Do not blame one card or one person; name the pattern, the gift, and the work.',
-    yesno: revs >= 3 ? 'The answer leans no or not yet. Name the condition that would need to change before the gate opens.' : 'The answer leans yes. Name the action that keeps the path clean and honest.'
-  };
-  const linked = relationshipContext ? ' The linked reading IDs are part of the relationship field and should be treated as background weather, not as proof or fate.' : '';
-  return `${spreadMap[spreadType] || 'Read each card in its position, then weave them into one counsel.'} ${revNote}${linked} Cards present: ${names}. ${intention ? 'Keep the stated intention in the center and choose the most embodied next step.' : 'Let the reading end with one grounded practice or choice.'}`;
+function tarotCardRank(name=''){
+  const match = name.match(/^(Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King) of /i);
+  return match ? match[1].charAt(0).toUpperCase()+match[1].slice(1).toLowerCase() : '';
 }
-
+function countValues(values){
+  const counts = {};
+  values.filter(Boolean).forEach(value => { counts[value] = (counts[value] || 0) + 1; });
+  return counts;
+}
+function spreadPatternFacts(draws){
+  const elements = {wands:'Fire', cups:'Water', swords:'Air', pentacles:'Earth'};
+  const suits = countValues(draws.map(d => String(d.card.suit || '').toLowerCase()).filter(suit => elements[suit]));
+  const ranks = countValues(draws.map(d => tarotCardRank(d.card.name)));
+  const majors = draws.filter(d => String(d.card.arcana || '').toLowerCase().includes('major') || d.card.suit === 'major');
+  const courts = draws.filter(d => ['Page','Knight','Queen','King'].includes(tarotCardRank(d.card.name)));
+  const reversed = draws.filter(d => d.reversed);
+  const suitText = Object.entries(suits).sort((a,b)=>b[1]-a[1])
+    .map(([suit,n]) => `${n} ${suit} (${elements[suit]})`).join(', ') || 'no minor-arcana suits';
+  const repeated = Object.entries(ranks).filter(([,n]) => n > 1)
+    .map(([rank,n]) => `${n} ${rank}s`).join(', ');
+  const missing = draws.length >= 5
+    ? Object.keys(elements).filter(suit => !suits[suit]).map(suit => `${suit} (${elements[suit]})`)
+    : [];
+  return [
+    `${draws.length} cards: ${majors.length} Major Arcana${majors.length ? ` (${majors.map(d=>d.card.name).join(', ')})` : ''}, ${draws.length-majors.length} Minor Arcana, ${courts.length} court cards${courts.length ? ` (${courts.map(d=>d.card.name).join(', ')})` : ''}.`,
+    `Suits and elements: ${suitText}.`,
+    repeated ? `Repeated ranks: ${repeated}.` : 'No repeated minor-arcana rank.',
+    missing.length ? `Absent suits: ${missing.join(', ')}.` : '',
+    `Orientation: ${draws.length-reversed.length} upright, ${reversed.length} reversed${reversed.length ? ` (${reversed.map(d=>d.card.name).join(', ')})` : ''}.`
+  ].filter(Boolean);
+}
+function tarotSynthesis(spreadType, draws, intention, relationshipContext=null, positions=[], chartSummary=null){
+  if(!draws.length) return 'No cards were drawn.';
+  const pos = i => positions[i] || SPREAD_CONFIGS[spreadType]?.positions[i] || `Card ${i+1}`;
+  const meaning = d => (d.reversed ? d.card.meaning_rev : d.card.meaning_up).replace(/\.$/, '');
+  const label = d => `${d.card.name}${d.reversed ? ' reversed' : ''}`;
+  const facts = spreadPatternFacts(draws);
+  if(draws.length === 1){
+    const d = draws[0];
+    return [
+      `The thread of this reading is ${label(d)} in ${pos(0)}: ${meaning(d).toLowerCase()}. ${d.card.desc || ''} Read that as the day's instruction, not a verdict${intention ? ', and apply it directly to the intention you named' : ''}.`,
+      `${facts.join(' ')}${chartSummarySentence(chartSummary)} ${d.reversed ? 'Because the card is reversed, begin by removing the block or excess it names before pushing for movement.' : 'Because it is upright, use the energy that is already available rather than waiting for a cleaner sign.'}`,
+      `Practice: choose one small, observable action that expresses ${meaning(d).toLowerCase()}, and do it before the day closes.`
+    ].join('\n\n');
+  }
+  const transitions = ['That sets the ground for', 'Against that,', 'The next turn is', 'This is complicated by', 'What carries it forward is', 'In response,', 'The pressure then moves to', 'That leaves', 'Finally,'];
+  const clauses = draws.map((d,i) => i === 0
+    ? `The reading opens in ${pos(i)} with ${label(d)}, bringing ${meaning(d).toLowerCase()}`
+    : `${transitions[Math.min(i-1, transitions.length-1)]} ${pos(i)}, where ${label(d)} brings ${meaning(d).toLowerCase()}`);
+  const story = [];
+  for(let i=0; i<clauses.length; i+=3) story.push(clauses.slice(i,i+3).join('. ') + '.');
+  const reversed = draws.map((d,i)=>d.reversed ? `${label(d)} in ${pos(i)}` : '').filter(Boolean);
+  const upright = draws.map((d,i)=>!d.reversed ? `${label(d)} in ${pos(i)}` : '').filter(Boolean);
+  const tension = reversed.length && upright.length
+    ? `The tension is between what is blocked or turned inward — ${reversed.join('; ')} — and what can still move — ${upright.join('; ')}. The upright cards do not cancel the reversals; they show where movement is possible once the blocked point is named.`
+    : reversed.length
+      ? 'Every card is reversed, so this is a clearing and reorientation first, not a spread to force into immediate advance.'
+      : 'Every card is upright, so the work is less about unblocking the path than about choosing the order and cost of the moves already available.';
+  const adviceIndex = positions.findIndex(name => /best course|what helps|attitude|answer/i.test(name || ''));
+  const closingIndex = draws.length - 1;
+  const actionIndex = adviceIndex >= 0 ? adviceIndex : closingIndex;
+  const yesNo = spreadType === 'yesno'
+    ? `Taken together, the answer leans ${reversed.length >= 3 ? 'no, or not yet' : 'yes, conditionally'}; ${label(draws[closingIndex])} in ${pos(closingIndex)} is the condition to watch, not a fixed fate. `
+    : '';
+  const linked = relationshipContext
+    ? ' The linked saved readings are background context for the people involved, not proof that either person must act a certain way.'
+    : '';
+  return [
+    `${intention ? 'Read against your stated intention, this' : 'This'} spread is one movement, not a row of separate definitions: ${label(draws[0])} in ${pos(0)} leads, through the cards between, to ${label(draws[closingIndex])} in ${pos(closingIndex)}.`,
+    ...story,
+    `The pattern underneath matters too. ${facts.join(' ')} Let the repeated or dominant element carry more weight than an isolated keyword, and notice what the Major Arcana make larger than a passing mood.${linked}${chartSummarySentence(chartSummary)}`,
+    tension,
+    `${yesNo}The practical takeaway sits with ${label(draws[actionIndex])} in ${pos(actionIndex)}: work with ${meaning(draws[actionIndex]).toLowerCase()} in one concrete step, then judge the outcome by what actually changes.`
+  ].join('\n\n');
+}
 async function enhanceTarotReading(reading){
   $('#readingText').insertAdjacentHTML('beforeend', '<p class="meta-copy" id="aiReadingStatus">Consulting the deeper thread...</p>');
-  const text = await requestAIText(buildTarotPrompt(reading));
+  reading.baseInterpretation = reading.interpretation;
+  const text = await requestAIText(tarotPayload(reading));
   $('#aiReadingStatus')?.remove();
-  if(!text) return;
-  reading.interpretation = `${reading.interpretation}<div class="ai-reading"><p><strong>Expanded reading:</strong></p>${paragraphsToHtml(text)}</div>`;
+  if(APP.currentReading !== reading) return; // a newer draw owns the panel now
+  if(!text){
+    $('#readingText').insertAdjacentHTML('beforeend', '<p class="meta-copy">The deeper AI reading is unavailable right now; the integrated reading above is complete on its own.</p>');
+    return;
+  }
+  reading.aiText = text;
+  reading.interpretation = `${reading.baseInterpretation}<div class="ai-reading"><p><strong>Deeper reading:</strong></p>${paragraphsToHtml(text)}</div>`;
   $('#readingText').innerHTML = reading.interpretation;
   saveJSON(STORAGE_KEYS.readings, APP.readings);
   renderHistory();
 }
 
-function buildTarotPrompt(reading){
-  const cfg = SPREAD_CONFIGS[reading.spreadType] || {};
-  const drawLines = reading.draws.map((d,i) => {
-    const position = reading.positions[i] || `Card ${i+1}`;
-    const meaning = d.reversed ? d.card.meaning_rev : d.card.meaning_up;
-    return `${position}: ${d.card.name}${d.reversed ? ' reversed' : ' upright'} - source meaning: ${meaning}`;
-  }).join('\n');
-  const linked = reading.relationshipContext ? [reading.relationshipContext.first, reading.relationshipContext.second].filter(Boolean).map(item => {
-    return `${readingIdentifier(item)} (${SPREAD_CONFIGS[item.spreadType]?.title || item.spreadType}): ${item.draws.map(d => `${d.card.name}${d.reversed ? ' reversed' : ''}`).join(', ')}`;
-  }).join('\n') : 'None';
-  const spreadInstructions = {
-    single:'One card only. Do not rank cards or say "the most important card." Give a focused daily oracle: image, upright/reversed meaning, shadow, counsel, and one practice.',
-    three:'Use Past, Present, Future as a sequence. Explain how the first card feeds the second and how the third becomes a threshold, not a fixed prediction.',
-    celtic:'Use the Celtic Cross positions carefully. Respect Present, Challenge, Foundation, Past, Outcome, Near Future, Attitude, External Influences, Hopes/Fears, and Final Outcome.',
-    horseshoe:'Read the seven cards as an arc of circumstance, hidden influence, obstacle, advice, and likely outcome. Keep the advice practical and spiritually literate.',
-    relationship:'Read the relationship as a field between two people. Include each person, the connection, strengths, challenges, and potential. If linked reading IDs are present, use them as context for temperament, needs, and repeated themes.',
-    yesno:'Answer as a conditional yes/no reading. Avoid absolute fate. Weigh upright/reversed cards and position meanings, then give the condition that changes the answer.'
+function structuredDraws(draws){ return draws.map(d => ({card:d.card.name, reversed:Boolean(d.reversed)})); }
+function tarotPayload(reading, deeper=false){
+  const when = reading.createdAt ? new Date(reading.createdAt) : new Date();
+  const context = { season: seasonForDate(when)[1] };
+  try {
+    const sky = AstrologyEngine.getPlanetSet(when);
+    context.moonPhase = AstrologyEngine.moonPhase(when).name;
+    context.sunSign = sky.find(x=>x.name==='Sun').sign;
+    context.moonSign = sky.find(x=>x.name==='Moon').sign;
+  } catch(e) { /* cards still stand on their own */ }
+  const linked = reading.relationshipContext
+    ? [reading.relationshipContext.first, reading.relationshipContext.second].filter(Boolean)
+        .filter(item => SPREAD_CONFIGS[item.spreadType])
+        .map(item => ({spreadType:item.spreadType, publicId:readingIdentifier(item), intention:String(item.intention||'').slice(0,300), draws:structuredDraws(item.draws)}))
+    : [];
+  return {
+    kind:'tarot', deeper:Boolean(deeper),
+    spreadType: reading.spreadType === 'fan' ? 'fan' : reading.spreadType,
+    publicId: readingIdentifier(reading), createdAt: reading.createdAt,
+    intention: String(reading.intention || '').slice(0,500),
+    draws: structuredDraws(reading.draws), linked, context,
+    // Snapshot taken at draw time, so flipping the toggle later does not
+    // quietly rewrite what a saved reading was based on. A deeper pass
+    // re-checks the toggle: off means no chart, even for an older reading.
+    chart: chartSummaryEnabled() ? (reading.chartSummary ?? chartSummaryPayload()) : null
   };
-  return `You are a tarot reader grounded in Rider-Waite-Smith practice, elemental/suit logic, numerology, court-card dignity, major/minor arcana, and traditional upright/reversed interpretation.
-
-Write in the mystical voice of The Veil, but be specific and useful. Do not invent unsupported meanings. Do not use generic "space filler." Do not claim certainty, medical/legal/financial outcomes, or fixed fate.
-
-Spread: ${cfg.title || reading.spreadType}
-Reading ID: ${readingIdentifier(reading)}
-Intention: ${reading.intention || 'No stated intention.'}
-Spread-specific rule: ${spreadInstructions[reading.spreadType] || 'Use each position in order and synthesize the pattern.'}
-
-Cards:
-${drawLines}
-
-Linked relationship readings:
-${linked}
-
-Return 4 to 8 concise paragraphs. End with "Practice:" and one grounded ritual or reflection step.`;
 }
-
-async function requestAIText(prompt){
+async function requestAIText(payload){
   try {
     const res = await fetch('/api/ai-reading', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        max_tokens: 900,
-        messages: [
-          {role:'system', content:'You write grounded tarot and astrology interpretations for The Veil. You are poetic, careful, and specific.'},
-          {role:'user', content: prompt}
-        ]
-      })
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)
     });
     if(!res.ok) throw new Error('AI request failed');
     const data = await res.json();
     return data.content?.[0]?.text || '';
-  } catch(e) {
-    console.warn('AI reading unavailable', e);
-    return '';
-  }
+  } catch(e) { console.warn('AI reading unavailable', e); return ''; }
+}
+async function regenerateDeeperReading(){
+  const reading = APP.currentReading;
+  const btn = $('#deeperReadingBtn');
+  if(!reading || btn?.disabled) return;
+  if(btn){ btn.disabled = true; btn.textContent = 'Reading deeper...'; }
+  const text = await requestAIText(tarotPayload(reading, true));
+  if(btn){ btn.disabled = false; btn.textContent = 'Regenerate Deeper Reading'; }
+  if(APP.currentReading !== reading) return;
+  if(!text){ $('#readingText').insertAdjacentHTML('beforeend','<p class="meta-copy">The deeper AI reading is unavailable right now.</p>'); return; }
+  reading.aiText = text;
+  reading.interpretation = `${reading.baseInterpretation || reading.interpretation}<div class="ai-reading"><p><strong>Deeper reading:</strong></p>${paragraphsToHtml(text)}</div>`;
+  $('#readingText').innerHTML = reading.interpretation;
+  saveJSON(STORAGE_KEYS.readings, APP.readings); renderHistory();
+}
+async function copyReading(){
+  const text = $('#readingText')?.innerText?.trim();
+  if(!text) return;
+  try { await navigator.clipboard.writeText(text); $('#copyReadingBtn').textContent = 'Copied'; setTimeout(()=>{ $('#copyReadingBtn').textContent='Copy Reading'; }, 2000); }
+  catch(e) { alert('Copy was blocked by the browser. Select the reading text and copy it manually.'); }
+}
+function clearHistory(){
+  if(!confirm('Clear all saved readings from this browser?')) return;
+  APP.readings = []; saveJSON(STORAGE_KEYS.readings, APP.readings); renderHistory();
 }
 
 function paragraphsToHtml(text){
@@ -424,8 +563,8 @@ function revealFanCard(card){
   $('#fanRevealArea').innerHTML = buildCardMarkup(draw, 'Chosen Card');
   bindRenderedCards($('#fanRevealArea'), [draw]);
   const publicId = createReadingId();
-  APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: 'fan', positions: ['Chosen Card'], draws: [draw], intention: 'Intuitive fan draw', interpretation: '' };
-  APP.currentReading.interpretation = `<p><strong>Reading ID:</strong> ${escapeHtml(publicId)}</p><p><strong>${escapeHtml(card.name)}${draw.reversed?' (Reversed)':''}:</strong> ${escapeHtml(draw.reversed ? card.meaning_rev : card.meaning_up)}</p><p>${escapeHtml(tarotSynthesis('single', [draw], 'Intuitive fan draw'))}</p>`;
+  APP.currentReading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(), spreadType: 'fan', positions: ['Chosen Card'], draws: [draw], intention: 'Intuitive fan draw', chartSummary: chartSummaryPayload(), interpretation: '' };
+  APP.currentReading.interpretation = `<p><strong>Reading ID:</strong> ${escapeHtml(publicId)}</p><p><strong>${escapeHtml(card.name)}${draw.reversed?' (Reversed)':''}:</strong> ${escapeHtml(draw.reversed ? card.meaning_rev : card.meaning_up)}</p>${paragraphsToHtml(tarotSynthesis('single', [draw], 'Intuitive fan draw', null, ['Chosen Card'], APP.currentReading.chartSummary))}`;
   $('#fanReadingText').innerHTML = APP.currentReading.interpretation;
   APP.readings.unshift(APP.currentReading);
   APP.readings = APP.readings.slice(0, 25);
@@ -437,8 +576,9 @@ function revealFanCard(card){
 }
 
 async function enhanceFanReading(reading){
-  const text = await requestAIText(buildTarotPrompt({...reading, spreadType:'single'}));
-  if(!text) return;
+  const text = await requestAIText(tarotPayload(reading));
+  if(!text || APP.currentReading !== reading) return;
+  reading.aiText = text;
   reading.interpretation = `${reading.interpretation}<div class="ai-reading"><p><strong>Expanded fan message:</strong></p>${paragraphsToHtml(text)}</div>`;
   $('#fanReadingText').innerHTML = reading.interpretation;
   saveJSON(STORAGE_KEYS.readings, APP.readings);
@@ -454,15 +594,15 @@ function renderLibrary(){
   if(q){ cards = cards.filter(c => [c.name,c.suit,c.meaning_up,c.meaning_rev].join(' ').toLowerCase().includes(q)); }
   $('#libGrid').innerHTML = cards.map(card => {
     const fav = isFavorite('cards', card.name);
-    return `<article class="lib-card" data-card="${escapeHtml(card.name)}">
+    return `<article class="lib-card" data-card="${escapeHtml(card.name)}" role="button" tabindex="0" aria-label="Open ${escapeHtml(card.name)}">
       <button class="favorite-toggle ${fav?'active':''}" type="button" data-favorite-kind="cards" data-favorite-id="${escapeHtml(card.name)}" aria-label="Toggle favorite">★</button>
-      <div class="lc-img">${card.image ? `<img src="${card.image}" alt="${escapeHtml(card.name)}" loading="lazy" />` : '<span>✧</span>'}</div>
+      <div class="lc-img">${safeImageUrl(card.image) ? `<img src="${escapeHtml(safeImageUrl(card.image))}" alt="${escapeHtml(card.name)}" loading="lazy" decoding="async" width="70" height="116" />` : '<span>✧</span>'}</div>
       <div class="lc-name">${escapeHtml(card.name)}</div>
       <div class="lc-suit">${escapeHtml(card.arcana || card.suit)}</div>
     </article>`;
   }).join('') || `<div class="center meta-copy" style="grid-column:1/-1;padding:30px">No cards match this search.</div>`;
-  $$('#libGrid [data-card]').forEach(cardEl => cardEl.addEventListener('click', e => {
-    if(e.target.closest('.favorite-toggle')) return;
+  $$('#libGrid [data-card]').forEach(cardEl => bindActivatable(cardEl, e => {
+    if(e.target.closest?.('.favorite-toggle')) return;
     openCardModal(APP.tarotDeck.find(c => c.name === cardEl.dataset.card));
   }));
   bindFavoriteButtons($('#libGrid'));
@@ -474,10 +614,32 @@ function openCardModal(card){
   $('#modalDesc').textContent = card.desc || 'A tarot archetype.';
   $('#modalUpright').textContent = card.meaning_up;
   $('#modalReversed').textContent = card.meaning_rev;
-  $('#modalImg').innerHTML = card.image ? `<img src="${card.image}" alt="${escapeHtml(card.name)}" />` : `<span class="card-no-img">✧</span>`;
-  $('#cardModal').classList.add('open');
+  $('#modalImg').innerHTML = safeImageUrl(card.image) ? `<img src="${escapeHtml(safeImageUrl(card.image))}" alt="${escapeHtml(card.name)}" />` : `<span class="card-no-img">✧</span>`;
+  openModal($('#cardModal'));
 }
-function closeModals(){ $('#cardModal').classList.remove('open'); $('#refModal').classList.remove('open'); }
+let __modalReturnFocus = null;
+function openModal(modal){
+  __modalReturnFocus = document.activeElement;
+  modal.classList.add('open');
+  (modal.querySelector('[data-close-modal]') || modal).focus?.();
+}
+function closeModals(){
+  const was = $('#cardModal').classList.contains('open') || $('#refModal').classList.contains('open');
+  $('#cardModal').classList.remove('open'); $('#refModal').classList.remove('open');
+  if(was) __modalReturnFocus?.focus?.();
+  __modalReturnFocus = null;
+}
+function handleModalKeys(e){
+  const modal = ['#cardModal','#refModal'].map(s=>$(s)).find(m=>m?.classList.contains('open'));
+  if(!modal) return;
+  if(e.key === 'Escape'){ closeModals(); return; }
+  if(e.key !== 'Tab') return;
+  const focusable = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', modal).filter(el=>!el.disabled);
+  if(!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length-1];
+  if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+}
 
 function zodiacRange(sign){
   const ranges = {Aries:'March 21 – April 19',Taurus:'April 20 – May 20',Gemini:'May 21 – June 20',Cancer:'June 21 – July 22',Leo:'July 23 – August 22',Virgo:'August 23 – September 22',Libra:'September 23 – October 22',Scorpio:'October 23 – November 21',Sagittarius:'November 22 – December 21',Capricorn:'December 22 – January 19',Aquarius:'January 20 – February 18',Pisces:'February 19 – March 20'};
@@ -604,7 +766,7 @@ async function generateBirthChart(){
       const rising = await AstrologyEngine.risingByTime({ dateStr, city });
       const result = await AstrologyEngine.generateChart({ dateStr, timeStr: '', city });
       result.publicId = createReadingId();
-      APP.currentChart = result;
+      APP.currentChart = result; updateChartSummaryToggle();
       $('#bcResult').classList.remove('hidden');
       $('#bcChartView').classList.add('hidden');
       const locNote = rising.location ? `Location matched: ${rising.location.displayName}.` : 'No city match found — times shown in your local timezone.';
@@ -630,7 +792,7 @@ async function generateBirthChart(){
     }
     const result = await AstrologyEngine.generateChart({ dateStr, timeStr, city });
     result.publicId = createReadingId();
-    APP.currentChart = result;
+    APP.currentChart = result; updateChartSummaryToggle();
     $('#bcResult').classList.remove('hidden');
     $('#bcChartView').classList.remove('hidden');
     const locNote = result.location ? `Location matched: ${result.location.displayName}.` : 'No city match found — used neutral location.';
@@ -672,32 +834,16 @@ function renderPlanetTable(result){
 }
 
 async function enhanceChartReading(result){
-  const prompt = buildChartPrompt(result);
-  const text = await requestAIText(prompt);
+  const placements = list => list.map(x => ({name:x.name, sign:x.sign, degree:Math.round(x.degree*10)/10}));
+  const text = await requestAIText({
+    kind:'chart', publicId: result.publicId,
+    ascendant: AstrologyEngine.signOf(result.ascLon).name,
+    midheaven: AstrologyEngine.signOf(result.mcLon).name,
+    natal: placements(result.natal), transits: placements(result.transits),
+    aspects: (result.aspects || []).slice(0,8).map(x => ({transit:x.transit, aspect:x.aspect, natal:x.natal, orb:Math.round(x.orb*10)/10}))
+  });
   if(!text) return;
   $('#bcAiText').innerHTML = `${result.interpretation}<div class="ai-reading"><p><strong>Unique chart reading:</strong></p>${paragraphsToHtml(text)}</div>`;
-}
-
-function buildChartPrompt(result){
-  const natal = result.natal.map(p => `${p.name}: ${p.sign} ${p.degree.toFixed(1)}°`).join('\n');
-  const transits = result.transits.map(p => `${p.name}: ${p.sign} ${p.degree.toFixed(1)}°`).join('\n');
-  const aspects = (result.aspects || []).slice(0,8).map(a => `Transiting ${a.transit} ${a.aspect} natal ${a.natal}, orb ${a.orb.toFixed(1)}°, ${a.tone}`).join('\n') || 'No major transit aspects within the selected orbs.';
-  return `You are an astrologer writing for The Veil. Interpret this natal chart and current transits using traditional astrology language: signs, planets, luminaries, angles, elements, modalities, and aspects. Be clear that this is symbolic interpretation, not fate.
-
-Chart ID: ${result.publicId}
-Ascendant: ${AstrologyEngine.signOf(result.ascLon).name}
-Midheaven: ${AstrologyEngine.signOf(result.mcLon).name}
-
-Natal placements:
-${natal}
-
-Current transits:
-${transits}
-
-Transit-to-natal aspects:
-${aspects}
-
-Write 5 to 8 concise paragraphs. Include Sun, Moon, Rising, dominant element, the strongest transit aspect, and one tarot-adjacent reflection that uses real tarot structure such as Major Arcana archetype, suit/element correspondence, or court-card energy. Do not make up unsupported claims. End with "Practice:" and one simple journaling or ritual step.`;
 }
 
 function renderReference(){
@@ -723,12 +869,12 @@ function renderReference(){
     content.innerHTML = items.length ? `<div class="ref-grid">${items.map(item => referenceCard(item, APP.refTab)).join('')}</div>` : emptyMessage();
   }
   bindFavoriteButtons(content);
-  $$('[data-ref-open]', content).forEach(el => el.addEventListener('click', ()=>openReferenceModal(el.dataset.refKind, el.dataset.refId)));
+  $$('[data-ref-open]', content).forEach(el => bindActivatable(el, e => { if(e.target.closest?.('.favorite-toggle')) return; openReferenceModal(el.dataset.refKind, el.dataset.refId); }));
 }
 function emptyMessage(){ return `<div class="center meta-copy" style="padding:30px">No entries match this search.</div>`; }
 function candleCard(item){
   const id = item.color;
-  return `<article class="candle-card" data-ref-open data-ref-kind="candles" data-ref-id="${escapeHtml(id)}">
+  return `<article class="candle-card" data-ref-open data-ref-kind="candles" data-ref-id="${escapeHtml(id)}" role="button" tabindex="0" aria-label="Open ${escapeHtml(id)} candle">
     <button class="favorite-toggle ${isFavorite('reference','candles:'+id)?'active':''}" type="button" data-favorite-kind="reference" data-favorite-id="candles:${escapeHtml(id)}">★</button>
     <div class="candle-swatch" style="width:36px;height:36px;border-radius:50%;margin:0 auto 10px;background:${APP.data.candleHex[item.color] || '#c9a84c'}"></div>
     <div class="candle-name">${escapeHtml(item.color)}</div>
@@ -738,7 +884,7 @@ function candleCard(item){
 function referenceCard(item, kind){
   const id = item.name;
   const subtitle = kind === 'deities' ? item.domain : (item.zodiac || kind.slice(0,1).toUpperCase()+kind.slice(1,-1));
-  return `<article class="ref-card" data-ref-open data-ref-kind="${escapeHtml(kind)}" data-ref-id="${escapeHtml(id)}">
+  return `<article class="ref-card" data-ref-open data-ref-kind="${escapeHtml(kind)}" data-ref-id="${escapeHtml(id)}" role="button" tabindex="0" aria-label="Open ${escapeHtml(id)}">
     <button class="favorite-toggle ${isFavorite('reference',kind+':'+id)?'active':''}" type="button" data-favorite-kind="reference" data-favorite-id="${escapeHtml(kind+':'+id)}">★</button>
     <div class="ref-card-name">${escapeHtml(item.name)}</div>
     <div class="ref-card-cat">${escapeHtml(subtitle || '')}</div>
@@ -767,7 +913,7 @@ function openReferenceModal(kind, id){
       ${item.planet ? `<span class="ref-meta-pill">Planet: ${escapeHtml(item.planet)}</span>`:''}
       ${item.element ? `<span class="ref-meta-pill">Element: ${escapeHtml(item.element)}</span>`:''}
     </div>`;
-  $('#refModal').classList.add('open'); }  function isFavorite(kind, id){ return Boolean(APP.favorites[kind]?.[id]); } function bindFavoriteButtons(root=document){ $$('[data-favorite-id]', root).forEach(btn => {
+  openModal($('#refModal')); }  function isFavorite(kind, id){ return Boolean(APP.favorites[kind]?.[id]); } function bindFavoriteButtons(root=document){ $$('[data-favorite-id]', root).forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       const kind = btn.dataset.favoriteKind;
@@ -788,7 +934,7 @@ function renderFavorites(){
   if(cards.length){
     out.push(`<section class="card-panel"><h3 class="section-title" style="text-align:left;font-size:1rem">Cards</h3><div class="favorite-grid">${cards.map(id => {
       const card = APP.tarotDeck.find(c=>c.name===id); if(!card) return '';
-      return `<article class="favorite-card" data-card="${escapeHtml(card.name)}"><div class="ref-card-name">${escapeHtml(card.name)}</div><div class="meta-copy">${escapeHtml(card.arcana || card.suit)}</div></article>`;
+      return `<article class="favorite-card" data-card="${escapeHtml(card.name)}" role="button" tabindex="0" aria-label="Open ${escapeHtml(card.name)}"><div class="ref-card-name">${escapeHtml(card.name)}</div><div class="meta-copy">${escapeHtml(card.arcana || card.suit)}</div></article>`;
     }).join('')}</div></section>`);
   }
   if(refs.length){
@@ -798,19 +944,20 @@ function renderFavorites(){
     }).join('')}</div></section>`);
   }
   $('#favoritesContent').innerHTML = out.join('') || `<div class="reading-panel"><div class="reading-text"><p>You have not saved any favorites yet.</p></div></div>`;
+  $$('#favoritesContent [data-card]').forEach(el => bindActivatable(el, () => openCardModal(APP.tarotDeck.find(c=>c.name===el.dataset.card))));
 }
 
 function renderHistory(){
   $('#historyPanel').classList.toggle('hidden', !APP.readings.length);
   $('#historyList').innerHTML = APP.readings.map(item => `
-    <article class="history-entry" data-reading-id="${item.id}">
+    <article class="history-entry" data-reading-id="${escapeHtml(item.id)}" role="button" tabindex="0" aria-label="Open saved reading ${escapeHtml(readingIdentifier(item))}">
       <div class="history-entry-spread">${SPREAD_CONFIGS[item.spreadType]?.title || 'Reading'}</div>
       <div class="reading-id-pill">${escapeHtml(readingIdentifier(item))}</div>
       <div class="meta-copy">${new Date(item.createdAt).toLocaleString()}</div>
-      <div class="ref-card-props">${item.draws.map(d=>d.card.name).join(' · ')}</div>
+      <div class="ref-card-props">${escapeHtml(item.draws.map(d=>d.card.name).join(' · '))}</div>
       ${item.intention ? `<div class="meta-copy">${escapeHtml(item.intention)}</div>`:''}
     </article>`).join('');
-  $$('#historyList [data-reading-id]').forEach(el => el.addEventListener('click', ()=>loadSavedReading(el.dataset.readingId)));
+  $$('#historyList [data-reading-id]').forEach(el => bindActivatable(el, ()=>loadSavedReading(el.dataset.readingId)));
 }
 function loadSavedReading(id){
   const item = APP.readings.find(r => r.id === id); if(!item) return;
@@ -824,30 +971,69 @@ function loadSavedReading(id){
   $('#readingPanel').classList.remove('hidden');
   $('#printReadingBtn').classList.remove('hidden');
   $('#shareReadingBtn').classList.remove('hidden');
+  $('#copyReadingBtn')?.classList.remove('hidden');
+  $('#deeperReadingBtn')?.classList.remove('hidden');
   showSection('draws', $('[data-section="draws"]'));
 }
 
 function shareReading(){
   if(!APP.currentReading) return;
-  const payload = btoa(unescape(encodeURIComponent(JSON.stringify(APP.currentReading))));
+  const r = APP.currentReading;
+  // Minimal, non-HTML payload: card names and plain text only. The opening
+  // browser rebuilds everything from its own bundled deck.
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
+    v:2, spreadType:r.spreadType, publicId:readingIdentifier(r), createdAt:r.createdAt,
+    intention:String(r.intention||'').slice(0,500), draws:structuredDraws(r.draws),
+    aiText: r.aiText ? String(r.aiText).slice(0,6000) : ''
+  }))));
   const url = `${location.origin}${location.pathname}#reading=${payload}`;
   navigator.clipboard?.writeText(url).catch(()=>{});
-  alert('Share link copied. Anyone opening it on this device or online will see the reading.');
+  alert('Share link copied. Anyone opening it will see this reading.');
+}
+function validatedSharedReading(raw){
+  if(!raw || typeof raw !== 'object') return null;
+  const spreadType = raw.spreadType === 'fan' ? 'single' : raw.spreadType;
+  const cfg = SPREAD_CONFIGS[spreadType];
+  if(!cfg || !Array.isArray(raw.draws) || raw.draws.length !== cfg.n) return null;
+  const seen = new Set(); const draws = [];
+  for(const d of raw.draws){
+    // v2 sends {card:"The Sun"}; legacy links sent whole card objects.
+    // Either way only the name is read — HTML, images, and meanings in a
+    // link are never trusted.
+    const name = typeof d?.card === 'string' ? d.card : d?.card?.name;
+    const card = APP.tarotDeck.find(c => c.name === name);
+    if(!card || seen.has(card.name)) return null;
+    seen.add(card.name); draws.push({card, reversed: d.reversed === true});
+  }
+  const publicId = /^VEIL-[A-Z0-9-]{4,24}$/.test(raw.publicId || '') ? raw.publicId : createReadingId();
+  const intention = String(raw.intention || '').slice(0,500);
+  const reading = { id: crypto.randomUUID(), publicId, createdAt: new Date().toISOString(),
+    spreadType, positions: cfg.positions, draws, intention, relationshipContext:null, chartSummary:null, interpretation:'' };
+  reading.baseInterpretation = createTarotReading(spreadType, draws, cfg.positions, intention, null, publicId, null);
+  reading.interpretation = reading.baseInterpretation;
+  if(typeof raw.aiText === 'string' && raw.aiText.trim()){
+    reading.aiText = raw.aiText.slice(0,6000);
+    reading.interpretation += `<div class="ai-reading"><p><strong>Deeper reading:</strong></p>${paragraphsToHtml(reading.aiText)}</div>`;
+  }
+  return reading;
 }
 function maybeHandleSharedReading(){
-  if(!location.hash.startsWith('#reading=')) return;
+  if(!location.hash.startsWith('#reading=')) return false;
   try {
-    const payload = location.hash.replace('#reading=','');
-    const reading = JSON.parse(decodeURIComponent(escape(atob(payload))));
+    const raw = JSON.parse(decodeURIComponent(escape(atob(location.hash.replace('#reading=','')))));
+    const reading = validatedSharedReading(raw);
+    if(!reading) return false;
     APP.currentReading = reading;
+    APP.currentSpread = reading.spreadType; renderSpreadCards();
     $('#intentionInput').value = reading.intention || '';
     $('#cardsArea').innerHTML = reading.draws.map((draw,i)=>buildCardMarkup(draw, reading.positions[i])).join('');
     bindRenderedCards($('#cardsArea'), reading.draws);
     $('#readingText').innerHTML = reading.interpretation;
     $('#readingPanel').classList.remove('hidden');
-    $('#printReadingBtn').classList.remove('hidden');
-    $('#shareReadingBtn').classList.remove('hidden');
-  } catch(e) { console.warn('Bad share hash', e); }
+    ['#printReadingBtn','#shareReadingBtn','#copyReadingBtn','#deeperReadingBtn'].forEach(s=>$(s)?.classList.remove('hidden'));
+    showSection('draws', $('[data-section="draws"]'), false);
+    return true;
+  } catch(e) { console.warn('Bad share hash', e); return false; }
 }
 
 function initMoonWidget(){
@@ -861,32 +1047,75 @@ function initTodayEnergy(){
   $('#todayEnergyText').innerHTML = `<p><strong>${escapeHtml(energy.title)}</strong></p><p>${escapeHtml(energy.text)}</p><p class="install-note">Save this app to your home screen for a more app-like experience and offline access to your saved readings and favorites.</p>`;
 }
 
+const SEASON_THEME_VALUES = ['auto','imbolc','ostara','beltane','litha','lughnasadh','mabon','samhain','yule'];
 function initSeasonTheme(){
+  const select = $('#themeMode');
   const raw = localStorage.getItem(STORAGE_KEYS.theme);
-  const saved = ['auto','imbolc','ostara','beltane','litha','lughnasadh','mabon','samhain','yule'].includes(raw) ? raw : 'auto';
-  $('#themeMode').value = saved;
+  const saved = SEASON_THEME_VALUES.includes(raw) ? raw : 'auto';
+  if(select){
+    select.value = saved;
+    select.addEventListener('change', e => applySeasonTheme(e.target.value));
+  }
   applySeasonTheme(saved);
 }
+function seasonBoundaries(year){
+  // Fixed festivals at the visitor's local midnight; Ostara, Litha, Mabon,
+  // and Yule at the actual computed equinox/solstice instant
+  // (AstrologyEngine.seasonInstants), so the theme turns when the sky does,
+  // in whatever timezone the visitor is in.
+  const sky = AstrologyEngine.seasonInstants(year);
+  return [
+    [new Date(year,1,1), 'imbolc','Imbolc'],
+    [sky.marchEquinox, 'ostara','Ostara'],
+    [new Date(year,4,1), 'beltane','Beltane'],
+    [sky.juneSolstice, 'litha','Litha'],
+    [new Date(year,7,1), 'lughnasadh','Lughnasadh'],
+    [sky.septemberEquinox, 'mabon','Mabon'],
+    [new Date(year,9,31), 'samhain','Samhain'],
+    [sky.decemberSolstice, 'yule','Yule']
+  ].sort((x,y)=>x[0]-y[0]);
+}
 function seasonForDate(date){
-  const m = date.getMonth()+1, d = date.getDate();
-  const md = m*100 + d;
-  if(md >= 121 && md < 320) return ['imbolc','Imbolc'];
-  if(md >= 320 && md < 501) return ['ostara','Ostara'];
-  if(md >= 501 && md < 621) return ['beltane','Beltane'];
-  if(md >= 621 && md < 801) return ['litha','Litha'];
-  if(md >= 801 && md < 923) return ['lughnasadh','Lughnasadh'];
-  if(md >= 923 && md < 1031) return ['mabon','Mabon'];
-  if(md >= 1031 && md < 1221) return ['samhain','Samhain'];
-  return ['yule','Yule'];
+  const list = [...seasonBoundaries(date.getFullYear()-1), ...seasonBoundaries(date.getFullYear())];
+  let current = ['yule','Yule'];
+  for(const [at, key, label] of list) if(date >= at) current = [key, label];
+  return current;
 }
-function applySeasonTheme(value){
-  localStorage.setItem(STORAGE_KEYS.theme, value || 'auto');
-  document.body.className = document.body.className.replace(/season-[a-z]+/g, '').trim();
-  const [season, label] = value === 'auto' ? seasonForDate(new Date()) : [value, value.charAt(0).toUpperCase()+value.slice(1)];
+function nextSeasonBoundary(date){
+  const list = [...seasonBoundaries(date.getFullYear()), ...seasonBoundaries(date.getFullYear()+1)];
+  return list.find(([at]) => at > date)?.[0] || new Date(date.getTime()+86400000);
+}
+function renderSeasonReference(){
+  const el = $('#seasonReference'); if(!el) return;
+  const year = new Date().getFullYear();
+  const sky = AstrologyEngine.seasonInstants(year);
+  const fmt = d => d.toLocaleString('en-US',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+  el.innerHTML = `<p><strong>${year} turning points, computed on this device:</strong></p>
+    <p>Ostara · March equinox: ${escapeHtml(fmt(sky.marchEquinox))}<br>
+    Litha · June solstice: ${escapeHtml(fmt(sky.juneSolstice))}<br>
+    Mabon · September equinox: ${escapeHtml(fmt(sky.septemberEquinox))}<br>
+    Yule · December solstice: ${escapeHtml(fmt(sky.decemberSolstice))}</p>
+    <p class="meta-copy">From the Sun's apparent longitude, accurate to roughly ten minutes. Imbolc, Beltane, Lughnasadh, and Samhain keep their fixed festival dates. The Auto theme turns at these instants.</p>`;
+}
+function applySeasonTheme(value, now=new Date()){
+  const mode = SEASON_THEME_VALUES.includes(value) ? value : 'auto';
+  localStorage.setItem(STORAGE_KEYS.theme, mode);
+  const select = $('#themeMode');
+  if(select && select.value !== mode) select.value = mode;
+  document.body.classList.remove(...SEASON_THEME_VALUES.slice(1).map(season => `season-${season}`));
+  const [season, label] = mode === 'auto' ? seasonForDate(now) : [mode, mode.charAt(0).toUpperCase()+mode.slice(1)];
   document.body.classList.add(`season-${season}`);
-  $('#seasonBanner').textContent = `✧ ${label} Season ✧`; $('#seasonBanner').classList.remove('hidden');
+  const banner = $('#seasonBanner');
+  if(banner){ banner.textContent = `✧ ${label} Season ✧`; banner.classList.remove('hidden'); }
+  clearTimeout(globalThis.__veilSeasonTimer);
+  if(mode === 'auto'){
+    // Wake at the next real boundary (or within a day, whichever is
+    // sooner), so a page left open crosses an equinox without a reload.
+    const delay = Math.min(nextSeasonBoundary(now) - now + 1000, 86400000);
+    globalThis.__veilSeasonTimer = setTimeout(() => applySeasonTheme('auto'), Math.max(1000, delay));
+  }
+  return season;
 }
-
 function forgeSigil(){
   const input = $('#sigilInput').value.trim();
   if(!input) return;
@@ -981,7 +1210,7 @@ body{background:#f8f4ec;color:#1b1720;font-family:'EB Garamond',serif;padding:24
 .legend{display:flex;justify-content:center;gap:20px;margin:10px 0 14px;font-family:'Cinzel',serif;font-size:8pt;color:#1b1720}.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;border:1px solid #555}.dot.natal{background:#c9a84c}.dot.transit{background:#4ebec8}
 body.print-color{background:#0d0a12;color:#f5ede0}.print-color .wrap{background:#130d1e;border-color:#c9a84c}.print-color .g-title,.print-color .g-card-name{color:#e8c97e}.print-color .grimoire-reading-text,.print-color .legend{color:#f5ede0}.print-color .grimoire-panel,.print-color .g-card-box{background:#1a1226;border-color:#c9a84c}
 @media print{.no-print{display:none}body{padding:0;background:#fff!important;color:#111!important}.wrap{box-shadow:none;border-color:#777}.print-color{background:#0d0a12!important;color:#f5ede0!important}.print-color .wrap{background:#130d1e!important;color:#f5ede0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style></head><body class="print-ink"><div class="no-print"><button class="btn" onclick="window.print()">Print / Save PDF</button><button class="btn active" id="inkBtn" onclick="document.body.className='print-ink';this.classList.add('active');document.getElementById('colorBtn').classList.remove('active')">Ink-friendly</button><button class="btn" id="colorBtn" onclick="document.body.className='print-color';this.classList.add('active');document.getElementById('inkBtn').classList.remove('active')">Full color</button><button class="btn" onclick="window.close()">Close</button></div><div class="wrap"><div class="grimoire-header"><div class="g-title">The Veil</div><div class="g-subtitle">${escapeHtml(title)}</div><div class="g-date">${escapeHtml(subtitle)}</div></div>${bodyContent}<div class="grimoire-footer">The Veil · Tarot & Astrology · For personal reflection only</div></div></body></html>`;
+</style></head><body class="print-ink"><div class="no-print"><button class="btn" id="printBtn">Print / Save PDF</button><button class="btn active" id="inkBtn">Ink-friendly</button><button class="btn" id="colorBtn">Full color</button><button class="btn" id="closePrintBtn">Close</button></div><div class="wrap"><div class="grimoire-header"><div class="g-title">The Veil</div><div class="g-subtitle">${escapeHtml(title)}</div><div class="g-date">${escapeHtml(subtitle)}</div></div>${bodyContent}<div class="grimoire-footer">The Veil · Tarot & Astrology · For personal reflection only</div></div></body></html>`;
 }
 
 function libraryPrintBody(){
@@ -1071,6 +1300,11 @@ function printSection(sectionId, title){
   const w = window.open('', '_blank');
   w.document.write(grimoireShell(title, dateStr, body));
   w.document.close();
+  const d = w.document;
+  d.getElementById('printBtn')?.addEventListener('click', () => w.print());
+  d.getElementById('closePrintBtn')?.addEventListener('click', () => w.close());
+  d.getElementById('inkBtn')?.addEventListener('click', e => { d.body.className='print-ink'; e.target.classList.add('active'); d.getElementById('colorBtn')?.classList.remove('active'); });
+  d.getElementById('colorBtn')?.addEventListener('click', e => { d.body.className='print-color'; e.target.classList.add('active'); d.getElementById('inkBtn')?.classList.remove('active'); });
 }
 
 function installApp(){ if(APP.deferredPrompt){ APP.deferredPrompt.prompt(); APP.deferredPrompt = null; $('#installBtn').classList.add('hidden'); } }

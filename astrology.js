@@ -341,6 +341,53 @@
       transitSummary: aspectSummary(natal, transits)
     };
   }
+
+  // --- Astronomical season reference -------------------------------------
+  // Apparent solar longitude after Meeus (Astronomical Algorithms, low
+  // precision solar coordinates, ~0.01 deg). Equinoxes/solstices are the
+  // instants the apparent longitude crosses 0/90/180/270 deg, found by
+  // bisection. No network, no table to expire. Checked against published
+  // 2026 UTC instants (Mar 20 14:46, Jun 21 08:24, Sep 23 00:05,
+  // Dec 21 20:50): all four computed values land within about 10 minutes,
+  // which is well inside what a seasonal theme or reference note needs.
+  // Sensible range: the series is a modern-epoch approximation, so callers
+  // get a fixed-date fallback outside 1900-2100.
+  function apparentSolarLongitude(date){
+    const jd = date.getTime()/86400000 + 2440587.5;
+    const T = (jd - 2451545.0)/36525;
+    const L0 = fixAngle(280.46646 + T*(36000.76983 + 0.0003032*T));
+    const M = 357.52911 + T*(35999.05029 - 0.0001537*T);
+    const C = (1.914602 - T*(0.004817 + 0.000014*T))*sin(M)
+            + (0.019993 - 0.000101*T)*sin(2*M) + 0.000289*sin(3*M);
+    const omega = 125.04 - 1934.136*T;
+    return fixAngle(L0 + C - 0.00569 - 0.00478*sin(omega));
+  }
+  function solarCrossing(year, target, month, day){
+    let lo = Date.UTC(year, month, day-5), hi = Date.UTC(year, month, day+5);
+    const diff = t => { const d = fixAngle(apparentSolarLongitude(new Date(t)) - target); return d > 180 ? d-360 : d; };
+    for(let i=0;i<60;i++){ const mid=(lo+hi)/2; if(diff(mid) < 0) lo=mid; else hi=mid; }
+    return new Date((lo+hi)/2);
+  }
+  const __seasonCache = {};
+  function seasonInstants(year){
+    year = Math.trunc(year);
+    if(__seasonCache[year]) return __seasonCache[year];
+    let out;
+    if(year >= 1900 && year <= 2100){
+      out = {
+        marchEquinox: solarCrossing(year, 0, 2, 20),
+        juneSolstice: solarCrossing(year, 90, 5, 21),
+        septemberEquinox: solarCrossing(year, 180, 8, 22),
+        decemberSolstice: solarCrossing(year, 270, 11, 21),
+        computed: true
+      };
+    } else {
+      out = { marchEquinox:new Date(Date.UTC(year,2,20,12)), juneSolstice:new Date(Date.UTC(year,5,21,12)),
+              septemberEquinox:new Date(Date.UTC(year,8,22,12)), decemberSolstice:new Date(Date.UTC(year,11,21,12)), computed:false };
+    }
+    __seasonCache[year] = out;
+    return out;
+  }
   function zodiacFromDate(mmdd){
     const [m,d] = mmdd.split('-').map(Number);
     const ranges = [
@@ -348,5 +395,5 @@
     ];
     return ranges.find(([,s,e]) => (m>s[0] || (m===s[0] && d>=s[1])) && (m<e[0] || (m===e[0] && d<=e[1])))[0];
   }
-  window.AstrologyEngine = { generateChart, risingByTime, zodiacFromDate, moonPhase, signOf, PLANETS, SIGNS, todayEnergy, getPlanetSet, transitAspects, angularSeparation, julianDay };
+  window.AstrologyEngine = { generateChart, risingByTime, zodiacFromDate, moonPhase, signOf, PLANETS, SIGNS, todayEnergy, getPlanetSet, transitAspects, angularSeparation, julianDay, apparentSolarLongitude, seasonInstants };
 })();

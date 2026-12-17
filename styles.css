@@ -4,7 +4,7 @@
   --parchment: #f5ede0;
   --gold: #c9a84c;
   --gold-light: #e8c97e;
-  --gold-dim: #7a6228;
+  --gold-dim: #c8a75a;
   --crimson: #7c2035;
   --violet: #2e1a4a;
   --smoke: #1a1226;
@@ -40,7 +40,7 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .section{display:none;max-width:960px;margin:0 auto;padding:44px 20px 60px;animation:fadeUp .4s ease both}
 .section.visible{display:block}
 .section-title{font-family:'Cinzel',serif;font-size:1.5rem;color:var(--gold-light);text-align:center;letter-spacing:.12em;margin-bottom:8px}
-.section-desc{text-align:center;color:rgba(245,237,224,.55);font-style:italic;margin-bottom:28px;font-size:1rem}
+.section-desc{text-align:center;color:rgba(245,237,224,.75);font-style:italic;margin-bottom:28px;font-size:1rem}
 .ornament{text-align:center;color:var(--gold-dim);font-size:1.4rem;margin:0 0 28px;opacity:.7}
 .spread-grid,.dominant-row,.grid-3,.grid-4{display:grid;gap:14px}
 .cards-area{display:flex;gap:20px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin-bottom:24px}
@@ -51,7 +51,7 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .spread-icon{font-size:1.8rem;margin-bottom:8px;display:block}
 .spread-name,.card-name-tag,.candle-name,.ref-card-name,.deity-name,.reading-panel-title,.history-entry-spread,.energy-title{font-family:'Cinzel',serif;color:var(--gold);letter-spacing:.08em}
 .spread-name{display:block;font-size:.8rem;margin-bottom:5px}
-.spread-count,.ref-card-cat,.deity-domain,.meta-copy{font-size:.78rem;color:rgba(245,237,224,.45);font-style:italic}
+.spread-count,.ref-card-cat,.deity-domain,.meta-copy{font-size:.78rem;color:rgba(245,237,224,.72);font-style:italic}
 .center{text-align:center}
 .stack{display:flex;flex-direction:column;gap:14px}
 .draw-btn,.ghost-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:'Cinzel',serif;font-size:.82rem;letter-spacing:.18em;text-transform:uppercase;border:none;cursor:pointer;padding:14px 22px}
@@ -72,7 +72,7 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .lc-img{width:70px;height:116px;margin:0 auto 10px}
 .lc-img img,.card-img-wrap img,.modal-img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
 .lc-name{font-family:'Cinzel',serif;font-size:.67rem;color:var(--gold);letter-spacing:.08em;line-height:1.4;margin-bottom:4px}
-.lc-suit{font-size:.7rem;color:rgba(245,237,224,.35);font-style:italic}
+.lc-suit{font-size:.7rem;color:rgba(245,237,224,.68);font-style:italic}
 .favorite-toggle{position:absolute;top:6px;right:6px;background:rgba(13,10,18,.8);border:1px solid rgba(var(--gold-rgb),.2);color:var(--gold-dim);min-width:36px;min-height:36px;border-radius:999px;cursor:pointer}
 .favorite-toggle.active{color:var(--gold-light);border-color:var(--gold)}
 .reading-panel,.energy-panel{background:rgba(46,26,74,.3);border:1px solid rgba(var(--gold-rgb),.2);border-radius:4px;padding:24px 28px;margin-top:24px;position:relative;overflow:hidden}
@@ -108,7 +108,7 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .zodiac-display{text-align:center;margin-bottom:22px}
 .zodiac-symbol{font-size:4rem;display:block;margin-bottom:8px;filter:drop-shadow(0 0 20px rgba(var(--gold-rgb),.5))}
 .zodiac-name{font-family:'Cinzel',serif;font-size:1.4rem;color:var(--gold-light);letter-spacing:.12em}
-.zodiac-dates{font-size:.85rem;color:rgba(245,237,224,.45);font-style:italic;margin-top:4px}
+.zodiac-dates{font-size:.85rem;color:rgba(245,237,224,.72);font-style:italic;margin-top:4px}
 .moon-widget{max-width:420px;margin:0 auto 28px;padding:20px;border:1px solid rgba(var(--gold-rgb),.15);background:rgba(var(--gold-rgb),.02);text-align:center}
 .astro-note{max-width:760px;margin:0 auto 24px;border-top:1px solid rgba(var(--gold-rgb),.18);border-bottom:1px solid rgba(var(--gold-rgb),.18);padding:12px 0;color:rgba(245,237,224,.76);line-height:1.65}
 .astro-note summary{cursor:pointer;font-family:'Cinzel',serif;font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);text-align:center}
@@ -125,16 +125,16 @@ nav{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:20px 20px
 .chart-legend{display:flex;gap:24px;justify-content:center;align-items:center;margin-bottom:12px;font-family:'Cinzel',serif;font-size:.75rem;letter-spacing:.1em;color:rgba(245,237,224,.75)}
 .legend-item{display:inline-flex;gap:8px;align-items:center}.legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block}.legend-dot.natal{background:rgba(var(--gold-rgb),.95);box-shadow:0 0 8px rgba(var(--gold-rgb),.4)}.legend-dot.transit{background:rgba(78,190,200,.95);box-shadow:0 0 8px rgba(78,190,200,.4)}
 .support-links{display:flex;justify-content:center;gap:20px;flex-wrap:wrap}.support-links a{color:var(--gold-dim);text-decoration:none;font-size:.82rem;border:1px solid rgba(var(--gold-rgb),.25);padding:7px 16px;transition:all .25s}.support-links a:hover{color:var(--gold-light);border-color:var(--gold);background:rgba(var(--gold-rgb),.08)}
-footer{text-align:center;padding:24px;color:rgba(245,237,224,.28);font-size:.78rem;font-style:italic;border-top:1px solid rgba(var(--gold-rgb),.08)}
+footer{text-align:center;padding:24px;color:rgba(245,237,224,.62);font-size:.78rem;font-style:italic;border-top:1px solid rgba(var(--gold-rgb),.08)}
 .install-note{font-size:.85rem;color:rgba(245,237,224,.56)}
-body.season-imbolc{--gold-rgb:184,196,212;--gold:#b8c4d4;--gold-light:#d4e4f0;--gold-dim:#6a8099;--crimson:#4a6080}
-body.season-ostara{--gold-rgb:122,184,122;--gold:#7ab87a;--gold-light:#a8d8a8;--gold-dim:#4a7a4a;--crimson:#2d6a4f}
-body.season-beltane{--gold-rgb:212,118,154;--gold:#d4769a;--gold-light:#f0a0c0;--gold-dim:#8a4a62;--crimson:#c04080}
-body.season-litha{--gold-rgb:232,201,126;--gold:#e8c97e;--gold-light:#ffe08a;--gold-dim:#b89440;--crimson:#c86020}
-body.season-lughnasadh{--gold-rgb:212,148,58;--gold:#d4943a;--gold-light:#f0b460;--gold-dim:#8a5820;--crimson:#9a3020}
-body.season-mabon{--gold-rgb:200,120,64;--gold:#c87840;--gold-light:#e09860;--gold-dim:#804820;--crimson:#8a3010}
-body.season-samhain{--gold-rgb:200,80,48;--gold:#c85030;--gold-light:#e07050;--gold-dim:#802010;--crimson:#601808}
-body.season-yule{--gold-rgb:128,176,212;--gold:#80b0d4;--gold-light:#a8d0f0;--gold-dim:#406888;--crimson:#284860}
+body.season-imbolc{--gold-rgb:184,196,212;--gold:#b8c4d4;--gold-light:#d4e4f0;--gold-dim:#a9bfd4;--crimson:#4a6080}
+body.season-ostara{--gold-rgb:122,184,122;--gold:#7ab87a;--gold-light:#a8d8a8;--gold-dim:#9ccb9c;--crimson:#2d6a4f}
+body.season-beltane{--gold-rgb:212,118,154;--gold:#d4769a;--gold-light:#f0a0c0;--gold-dim:#e2a4bd;--crimson:#c04080}
+body.season-litha{--gold-rgb:232,201,126;--gold:#e8c97e;--gold-light:#ffe08a;--gold-dim:#e3c37c;--crimson:#c86020}
+body.season-lughnasadh{--gold-rgb:212,148,58;--gold:#d4943a;--gold-light:#f0b460;--gold-dim:#e0aa63;--crimson:#9a3020}
+body.season-mabon{--gold-rgb:200,120,64;--gold:#c87840;--gold-light:#e09860;--gold-dim:#dda06e;--crimson:#8a3010}
+body.season-samhain{--gold-rgb:200,80,48;--gold:#c85030;--gold-light:#e07050;--gold-dim:#e58f72;--crimson:#601808}
+body.season-yule{--gold-rgb:128,176,212;--gold:#80b0d4;--gold-light:#a8d0f0;--gold-dim:#9ec3df;--crimson:#284860}
 @keyframes fadeUp{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
 
 @media (min-width:721px) and (max-width:1024px){
@@ -148,3 +148,14 @@ body.season-yule{--gold-rgb:128,176,212;--gold:#80b0d4;--gold-light:#a8d0f0;--go
 
 @media (max-width:720px){.form-grid{grid-template-columns:1fr}.spread-grid,.lib-grid,.ref-grid,.candle-grid,.deity-grid,.favorite-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.modal-card-header{flex-direction:column;align-items:center}.tarot-card-inner{width:110px}.card-img-wrap{width:94px;height:160px}.site-sub{letter-spacing:.2em}.nav-btn,.tab-btn,.ref-tab,.lib-filter-btn{padding:12px 14px;font-size:.68rem}.fan-wrapper{height:310px;max-width:360px;overflow:visible;margin-top:10px}.fan-card{width:54px;height:88px;bottom:26px;transform-origin:50% 120%}.fan-card:active,.fan-card:focus-visible{box-shadow:0 -8px 28px rgba(var(--gold-rgb),.55);border-color:var(--gold-light)}}
 @media print{body::before,body::after,nav,.top-utility,footer,.result-actions,.toolbar,.skip-link,.modal-overlay,.ref-modal-overlay{display:none!important}body{background:#0d0a12;color:#f5ede0}header{padding-top:20px}.section{display:block!important;padding:10px 0 20px}.section:not(.print-target){display:none!important}}
+
+.chart-toggle{max-width:700px;margin:0 auto 22px;border:1px solid rgba(var(--gold-rgb),.25);padding:14px 16px;background:rgba(var(--gold-rgb),.03)}
+.chart-toggle-label{display:flex;gap:12px;align-items:center;cursor:pointer;font-family:'Cinzel',serif;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-light);min-height:var(--tap-size)}
+.chart-toggle-label input{width:22px;height:22px;accent-color:var(--gold);flex:0 0 auto}
+.chart-toggle p{margin:6px 0 0}
+[role="button"]:focus-visible{outline:2px solid var(--gold-light);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .spread-card:hover,.lib-card:hover,.ref-card:hover,.draw-btn:hover{transform:none}
+}
