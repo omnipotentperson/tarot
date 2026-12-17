@@ -169,7 +169,7 @@
       <div id="readingTools"></div>
       <div id="historyPanel" class="reading-panel hidden">
         <div class="reading-panel-title">✦ Saved Readings</div>
-        <p class="meta-copy">Up to 200 readings, including AI text and journal notes, are saved only in this browser on this device. This site does not save them anywhere else. Readings with journal notes are never removed first — download a copy of your grimoire any time.</p>
+        <p class="meta-copy">Readings, including AI text and journal notes, are saved only in this browser on this device. This site does not save them anywhere else. Past 200, the oldest readings without journal notes are removed first; journaled readings are kept past 200 until the browser itself runs out of room, so download a copy of your grimoire any time.</p>
         <div id="historyList"></div>
         <div class="result-actions"><button class="ghost-btn" id="clearHistoryBtn" type="button">Clear Saved Readings</button></div>
       </div>
@@ -201,7 +201,7 @@
 
     <section class="section" id="grimoire" aria-labelledby="grimoire-title">
       <h2 class="section-title" id="grimoire-title">Your Grimoire</h2>
-      <p class="section-desc">Everything you have saved, portable: a restorable file, a plain text file, print, or a locked backup only your passphrase opens.</p>
+      <p class="section-desc">Your readings, decks, spreads, and favorites, portable: a restorable file, a plain text file, print, or a locked backup only your passphrase opens. What each file holds is listed below.</p>
       <div id="grimoireContent"></div>
     </section>
 
@@ -300,9 +300,9 @@
         <p class="center meta-copy" id="bcTimeNote"></p>
         <div id="bcRisingWrap" class="hidden" style="max-width:560px;margin:0 auto 24px">
           <div class="reading-panel-title" style="justify-content:center">✦ Possible Rising Signs</div>
-          <p class="center meta-copy" style="margin-bottom:12px">Find your birth time below — your rising sign is next to it. Times are approximate.</p>
+          <p class="center meta-copy" style="margin-bottom:12px">Each row names the Rising sign at the middle of that two-hour window. The sign can change inside a window, so this is a guide, not a boundary.</p>
           <table class="planet-table" aria-label="Possible rising signs by birth time">
-            <thead><tr><th>Birth time</th><th>Rising sign</th></tr></thead>
+            <thead><tr><th>Two-hour window</th><th>Rising sign at its middle</th></tr></thead>
             <tbody id="bcRisingRows"></tbody>
           </table>
         </div>
@@ -411,7 +411,7 @@
 
     <section class="section" id="safety" aria-labelledby="safety-title">
       <h2 class="section-title" id="safety-title">Support and safety</h2>
-      <p class="section-desc">Real people, verified links, no tracking of who reads this page.</p>
+      <p class="section-desc">Real people and checked links. This page is not in the site’s tallies.</p>
       <div id="safetyContent"></div>
     </section>
   </main>
@@ -488,6 +488,7 @@
   <div id="printSheet" class="hidden"></div>
 
   <datalist id="cardNames"></datalist>
+  <script src="./astronomy-engine.min.js"></script>
   <script src="./astrology.js"></script>
   <script src="./veil-data.js"></script>
   <script src="./veil-core.js"></script>

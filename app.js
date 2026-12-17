@@ -319,7 +319,9 @@ function showSection(id, btn, updateHash=true){
     b.classList.toggle('active', on);
     if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
-  if(updateHash && !location.hash.startsWith('#reading=')) history.replaceState(null,'',`#${id}`);
+  // The safety page is not put in the address bar either.
+  if(updateHash && !location.hash.startsWith('#reading='))
+    history.replaceState(null,'', id === 'safety' ? (location.pathname || './') + (location.search || '') : `#${id}`);
   if(id === 'fan' && !$('#fanWrapper').children.length) buildInitialFan();
   window.VeilFeatures?.onSection(id);
   window.Ledger?.onSection(id);
@@ -564,18 +566,78 @@ function spreadPatternFacts(draws){
     `Orientation: ${draws.length-reversed.length} upright, ${reversed.length} reversed${reversed.length ? ` (${reversed.map(d=>d.card.name).join(', ')})` : ''}.`
   ].filter(Boolean);
 }
+// --- Yes/No rubric -------------------------------------------------------
+// A stated rule, the same every time, driven by the cards themselves.
+// Each card leans by the plain sense of this site's own printed meaning
+// for the orientation drawn: +1 supports a yes, 0 sits on the fence,
+// -1 supports a no. Reversed cards lean by their reversed meaning, so a
+// reversed card whose meaning is release or recovery (The Devil, the
+// Eight of Swords, the Five of Pentacles) leans toward yes, not no.
+// [upright, reversed] for all 78:
+const YESNO_LEAN = {
+  'The Fool':[1,-1],'The Magician':[1,-1],'The High Priestess':[0,-1],'The Empress':[1,-1],
+  'The Emperor':[1,-1],'The Hierophant':[0,0],'The Lovers':[1,-1],'The Chariot':[1,-1],
+  'Strength':[1,-1],'The Hermit':[0,-1],'Wheel of Fortune':[0,-1],'Justice':[0,-1],
+  'The Hanged Man':[-1,-1],'Death':[-1,-1],'Temperance':[1,-1],'The Devil':[-1,1],
+  'The Tower':[-1,-1],'The Star':[1,-1],'The Moon':[-1,1],'The Sun':[1,-1],
+  'Judgement':[1,-1],'The World':[1,-1],
+  'Ace of Wands':[1,-1],'Two of Wands':[0,-1],'Three of Wands':[1,-1],'Four of Wands':[1,-1],
+  'Five of Wands':[-1,0],'Six of Wands':[1,-1],'Seven of Wands':[0,-1],'Eight of Wands':[1,-1],
+  'Nine of Wands':[1,-1],'Ten of Wands':[-1,1],'Page of Wands':[1,-1],'Knight of Wands':[1,-1],
+  'Queen of Wands':[1,-1],'King of Wands':[1,-1],
+  'Ace of Cups':[1,-1],'Two of Cups':[1,-1],'Three of Cups':[1,-1],'Four of Cups':[-1,1],
+  'Five of Cups':[-1,1],'Six of Cups':[0,-1],'Seven of Cups':[0,1],'Eight of Cups':[0,-1],
+  'Nine of Cups':[1,-1],'Ten of Cups':[1,-1],'Page of Cups':[1,-1],'Knight of Cups':[1,-1],
+  'Queen of Cups':[1,-1],'King of Cups':[1,-1],
+  'Ace of Swords':[1,-1],'Two of Swords':[0,-1],'Three of Swords':[-1,1],'Four of Swords':[0,-1],
+  'Five of Swords':[-1,1],'Six of Swords':[1,-1],'Seven of Swords':[-1,0],'Eight of Swords':[-1,1],
+  'Nine of Swords':[-1,1],'Ten of Swords':[-1,1],'Page of Swords':[0,-1],'Knight of Swords':[0,-1],
+  'Queen of Swords':[1,-1],'King of Swords':[1,-1],
+  'Ace of Pentacles':[1,-1],'Two of Pentacles':[0,-1],'Three of Pentacles':[1,-1],'Four of Pentacles':[0,1],
+  'Five of Pentacles':[-1,1],'Six of Pentacles':[1,-1],'Seven of Pentacles':[0,-1],'Eight of Pentacles':[1,-1],
+  'Nine of Pentacles':[1,-1],'Ten of Pentacles':[1,-1],'Page of Pentacles':[1,-1],'Knight of Pentacles':[1,-1],
+  'Queen of Pentacles':[1,-1],'King of Pentacles':[1,-1]
+};
+// Weights follow the positions: the Answer counts three times, What
+// Helps and What Hinders once each, the Situation and the Hidden Factor
+// half each. What Hinders counts only its hard side — a gentle card in
+// that place is a mild obstacle, not a point for yes.
+function yesNoRubric(draws, positions=[]){
+  const at = name => { const i = positions.findIndex(p => String(p||'').toLowerCase() === name); return i >= 0 ? i : null; };
+  const idx = { answer:at('answer'), helps:at('what helps'), hinders:at('what hinders'),
+    situation:at('the situation'), hidden:at('hidden factor') };
+  const weight = i => i === idx.answer ? 3 : (i === idx.helps || i === idx.hinders) ? 1 : 0.5;
+  const rows = draws.map((d,i) => {
+    const pair = YESNO_LEAN[d.card.name] || [0,0];
+    const lean = d.reversed ? pair[1] : pair[0];
+    let counted = lean * weight(i);
+    if(i === idx.hinders) counted = Math.min(0, lean);
+    return { position:positions[i] || `Card ${i+1}`, card:d.card.name, reversed:Boolean(d.reversed),
+      lean, counted, meaning:(d.reversed ? d.card.meaning_rev : d.card.meaning_up) };
+  });
+  const score = rows.reduce((s,r) => s + r.counted, 0);
+  const verdict = score >= 3 ? 'Yes' : score >= 1 ? 'Leans yes' : score <= -3 ? 'No'
+    : score <= -1 ? 'Leans no' : 'Too close to call';
+  return { rows, score, verdict };
+}
 function tarotSynthesis(spreadType, draws, intention, relationshipContext=null, positions=[], chartSummary=null){
   if(!draws.length) return 'No cards were drawn.';
   const pos = i => positions[i] || SPREAD_CONFIGS[spreadType]?.positions[i] || `Card ${i+1}`;
   const meaning = d => (d.reversed ? d.card.meaning_rev : d.card.meaning_up).replace(/\.$/, '');
   const label = d => `${d.card.name}${d.reversed ? ' reversed' : ''}`;
   const facts = spreadPatternFacts(draws);
+  // Local notes are honest about what simple rules can do. Orientation is
+  // read through each card's own meaning for that orientation, never as
+  // "reversed means blocked, upright means moving" — a reversed card can
+  // be a release and an upright one can be a hard truth. No verdict is
+  // manufactured from counting reversals, and no next step tells anyone
+  // to express whatever a painful card names.
   if(draws.length === 1){
     const d = draws[0];
     return [
-      `The thread of this reading is ${label(d)} in ${pos(0)}: ${meaning(d).toLowerCase()}. ${d.card.desc || ''} Read that as the day's instruction, not a verdict${intention ? ', and apply it directly to the intention you named' : ''}.`,
-      `${facts.join(' ')}${chartSummarySentence(chartSummary)} ${d.reversed ? 'Because the card is reversed, begin by removing the block or excess it names before pushing for movement.' : 'Because it is upright, use the energy that is already available rather than waiting for a cleaner sign.'}`,
-      `Practice: choose one small, observable action that expresses ${meaning(d).toLowerCase()}, and do it before the day closes.`
+      `The thread of this reading is ${label(d)} in ${pos(0)}: ${meaning(d).toLowerCase()}. ${d.card.desc || ''} Read that as a prompt to look with, not a verdict${intention ? ', and apply it directly to the intention you named' : ''}.`,
+      `${facts.join(' ')}${chartSummarySentence(chartSummary)} ${d.reversed ? 'The card is reversed, so the reversed meaning above is the one in play; what that asks of you depends on the card, not on the direction alone.' : 'The card is upright, so the upright meaning above is the one in play, welcome or not.'}`,
+      `Practice: write down, in one plain sentence, where ${meaning(d).toLowerCase()} is already true in this situation, and one small thing you could check or do about it before you draw again.`
     ].join('\n\n');
   }
   const transitions = ['That sets the ground for', 'Against that,', 'The next turn is', 'This is complicated by', 'What carries it forward is', 'In response,', 'The pressure then moves to', 'That leaves', 'Finally,'];
@@ -585,27 +647,43 @@ function tarotSynthesis(spreadType, draws, intention, relationshipContext=null, 
   const story = [];
   for(let i=0; i<clauses.length; i+=3) story.push(clauses.slice(i,i+3).join('. ') + '.');
   const reversed = draws.map((d,i)=>d.reversed ? `${label(d)} in ${pos(i)}` : '').filter(Boolean);
-  const upright = draws.map((d,i)=>!d.reversed ? `${label(d)} in ${pos(i)}` : '').filter(Boolean);
-  const tension = reversed.length && upright.length
-    ? `The tension is between what is blocked or turned inward — ${reversed.join('; ')} — and what can still move — ${upright.join('; ')}. The upright cards do not cancel the reversals; they show where movement is possible once the blocked point is named.`
-    : reversed.length
-      ? 'Every card is reversed, so this is a clearing and reorientation first, not a spread to force into immediate advance.'
-      : 'Every card is upright, so the work is less about unblocking the path than about choosing the order and cost of the moves already available.';
-  const adviceIndex = positions.findIndex(name => /best course|what helps|attitude|answer/i.test(name || ''));
+  const orientation = reversed.length
+    ? `Read each reversed card by its own reversed meaning, not by a blanket rule: ${reversed.join('; ')}. A reversal can be a release or a healing as easily as a block, and an upright card is not automatically good news.`
+    : 'Every card is upright, so each upright meaning stands as written — which is not the same as every card being welcome.';
+  // Pattern advice only when the pattern is actually there.
+  const suitCounts = countValues(draws.map(d => String(d.card.suit || '').toLowerCase()).filter(x => ['wands','cups','swords','pentacles'].includes(x)));
+  const rankCounts = countValues(draws.map(d => tarotCardRank(d.card.name)));
+  const topSuit = Object.entries(suitCounts).sort((a,b)=>b[1]-a[1])[0];
+  const majorCount = draws.filter(d => String(d.card.arcana || '').toLowerCase().includes('major') || d.card.suit === 'major').length;
+  const patternNotes = [
+    topSuit && topSuit[1] > 1 && topSuit[1] > draws.length/3 ? `The ${topSuit[0]} carry more of this spread than any other suit, so let that element weigh more than an isolated keyword.` : '',
+    Object.values(rankCounts).some(n => n > 1) ? 'A rank repeats, which is worth reading as the same stage showing up in more than one place.' : '',
+    majorCount ? `The ${majorCount === 1 ? 'Major Arcana card is' : 'Major Arcana are'} usually read as larger than a passing mood.` : ''
+  ].filter(Boolean).join(' ');
+  // Advice first, in the spread's own words. A Yes/No spread is never
+  // settled by counting reversals, and What Helps is not its answer.
+  const findPos = re => positions.findIndex(name => re.test(name || ''));
   const closingIndex = draws.length - 1;
-  const actionIndex = adviceIndex >= 0 ? adviceIndex : closingIndex;
-  const yesNo = spreadType === 'yesno'
-    ? `Taken together, the answer leans ${reversed.length >= 3 ? 'no, or not yet' : 'yes, conditionally'}; ${label(draws[closingIndex])} in ${pos(closingIndex)} is the condition to watch, not a fixed fate. `
-    : '';
+  let actionIndex = [findPos(/^advice$/i), findPos(/best course/i), findPos(/next step|next make/i),
+    findPos(/^answer$/i), findPos(/your attitude/i), findPos(/what helps/i)].find(i => i >= 0);
+  if(actionIndex === undefined) actionIndex = closingIndex;
+  const at = name => { const i = findPos(new RegExp(`^${name}$`, 'i')); return i >= 0 ? i : null; };
+  let yesNo = '';
+  if(spreadType === 'yesno'){
+    const r = yesNoRubric(draws, positions);
+    const leanWord = v => v > 0 ? 'supports a yes' : v < 0 ? 'supports a no' : 'sits on the fence';
+    const working = r.rows.map(row => `${row.position}: ${row.card}${row.reversed ? ' reversed' : ''} ${leanWord(row.lean)} (${row.meaning.replace(/\.$/,'').toLowerCase()})${row.position === 'Answer' ? ', counted three times' : ''} \u2192 ${row.counted > 0 ? '+' : ''}${row.counted}`).join('; ');
+    yesNo = `The answer, by this site's stated rule: ${r.verdict} (score ${r.score > 0 ? '+' : ''}${r.score}). Each card leans by the plain sense of its own meaning for the way it landed \u2014 a reversed card whose meaning is release or recovery leans toward yes, and no verdict ever comes from counting reversals. The working: ${working}. `;
+  }
   const linked = relationshipContext
     ? ' The linked saved readings are background context for the people involved, not proof that either person must act a certain way.'
     : '';
   return [
     `${intention ? 'Read against your stated intention, this' : 'This'} spread is one movement, not a row of separate definitions: ${label(draws[0])} in ${pos(0)} leads, through the cards between, to ${label(draws[closingIndex])} in ${pos(closingIndex)}.`,
     ...story,
-    `The pattern underneath matters too. ${facts.join(' ')} Let the repeated or dominant element carry more weight than an isolated keyword, and notice what the Major Arcana make larger than a passing mood.${linked}${chartSummarySentence(chartSummary)}`,
-    tension,
-    `${yesNo}The practical takeaway sits with ${label(draws[actionIndex])} in ${pos(actionIndex)}: work with ${meaning(draws[actionIndex]).toLowerCase()} in one concrete step, then judge the outcome by what actually changes.`
+    `The pattern underneath matters too. ${facts.join(' ')}${patternNotes ? ' ' + patternNotes : ''}${linked}${chartSummarySentence(chartSummary)}`,
+    orientation,
+    `${yesNo}The practical place to look is ${label(draws[actionIndex])} in ${pos(actionIndex)}: ${meaning(draws[actionIndex]).toLowerCase()}. Write down one small, checkable thing that follows from that — a question to ask, a fact to get, or a step small enough to take — then judge the reading later by what actually changed.`
   ].join('\n\n');
 }
 async function enhanceTarotReading(reading){
@@ -631,8 +709,10 @@ async function enhanceTarotReading(reading){
 function structuredDraws(draws){ return draws.map(d => ({card:d.card.name, reversed:Boolean(d.reversed)})); }
 function aiFallbackNote(){
   const e = APP.lastAiError || {};
-  if(e.code === 'capped') return 'Local reading — today\u2019s free AI allowance is used up, so this was woven on your device from the cards themselves. The full local reading is always free.';
-  if(e.code === 'bot-check') return 'Local reading — AI asked for a check that a person is asking, and that check is not set up here yet, so this was woven on your device from the cards themselves.';
+  if(e.code === 'capped') return e.capReason === 'global' || (e.allowance?.globalCapped && !e.allowance?.visitorCapped)
+    ? 'Local reading — the whole site has used its $0.25 AI budget for today, so this was woven on your device from the cards themselves. Limits reset at midnight Greenwich Mean Time.'
+    : 'Local reading — today\u2019s free AI allowance is used up (10 tries), so this was woven on your device from the cards themselves. Limits reset at midnight Greenwich Mean Time.';
+  if(e.code === 'bot-check') return 'Local reading — this site’s own pace check slowed that down, because there were too many tries too fast, so this was woven on your device from the cards themselves.';
   if(e.code === 'offline') return 'Local reading — AI needs a connection, so this was woven on your device from the cards themselves.';
   if(e.code === 'safety') return 'Local reading — AI was not used for this question. The support resources above are human-written; this was woven on your device from the cards themselves.';
   if(e.code === 'invalid-output') return 'Local reading — the AI text did not pass this site\u2019s checks against the cards actually drawn, so it was thrown away rather than shown, and this was woven on your device instead.';
@@ -670,6 +750,14 @@ function tarotPayload(reading, deeper=false){
 }
 async function requestAIText(payload){
   APP.lastAiError = null;
+  // The local-only switch: when AI is off in Settings, nothing is sent
+  // for any reading — draws, fan, physical cards, charts, clarifiers,
+  // and follow-ups all come through this one door, so closing it here
+  // closes it everywhere. Every caller already falls back to the local
+  // reading on an empty result.
+  if(window.VeilFeatures?.aiEnabled && !window.VeilFeatures.aiEnabled()){
+    APP.lastAiError = { code:'ai-disabled' }; window.Ledger?.onAiResult?.(); return '';
+  }
   // Defence in depth: a self-harm question is never sent to AI, whatever
   // path built the payload. The visitor already saw resources at draw.
   if(globalThis.LedgerCore?.classifySafety(payload?.intention || '').kind === 'crisis'){
@@ -700,7 +788,7 @@ async function requestAIText(payload){
     // means the complete local reading, with the reason named.
     if(!res.ok || data?.fallback === true){
       APP.lastAiError = { code:data?.code || (res.status === 429 ? 'capped' : 'unavailable'),
-        error:data?.error || '', allowance:data?.allowance || null,
+        error:data?.error || '', allowance:data?.allowance || null, capReason:data?.capReason || '',
         turnstileRequired:Boolean(data?.turnstileRequired) };
       window.Ledger?.trackFallback?.(APP.lastAiError.code);
       window.Ledger?.onAiResult?.(APP.lastAiError);
@@ -735,8 +823,10 @@ async function copyReading(){
   catch(e) { alert('Copy was blocked by the browser. Select the reading text and copy it manually.'); }
 }
 function clearHistory(){
-  if(!confirm('Clear all saved readings from this browser?')) return;
-  APP.readings = []; persistReadings(); renderHistory();
+  if(!confirm('Clear all saved readings from this browser? Journal notes go with them, locked or not. This cannot be undone.')) return;
+  APP.readings = []; APP.currentReading = null;
+  globalThis.LedgerVault?.clearAll?.();
+  persistReadings(); renderHistory();
 }
 
 function paragraphsToHtml(text){
@@ -860,7 +950,7 @@ function openCardModal(card, context=null){
     const C = globalThis.VeilCore, m = C?.meta(card.name), corr = C?.correspondence(card.name);
     depthEl.innerHTML = m ? `<p><strong>Element:</strong> ${escapeHtml(m.element)}${m.arcana==='Major' ? ` · <strong>Number:</strong> ${m.number}` : ` · <strong>Suit:</strong> ${escapeHtml(m.suit)} · <strong>Rank:</strong> ${escapeHtml(m.rank)}`}</p>
       ${corr ? `<p><strong>Correspondence:</strong> ${escapeHtml(corr.label)}${corr.ruler ? ` · ruler ${escapeHtml(corr.ruler)}` : ''}${corr.broad ? ' · broad quadrant, shown for reference and never used for contact claims' : ''}</p>` : ''}
-      <p class="meta-copy">Golden Dawn-style attributions, stated because traditions differ. Numbered cards 2–10 hold one 10° decan each.</p>` : '';
+      <p class="meta-copy">Golden Dawn-style attributions, stated because traditions differ. Numbered cards 2–10 hold one 10° decan each; courts are matched to the card's own name and picture here, following Book T (office-and-rank tables swap King and Knight spans, Queens the same); Aces and Pages get their element's three signs as this site's reference grouping, not Book T; planetary Major elements are this site's working table.</p>` : '';
   }
   $('#modalUpright').textContent = card.meaning_up;
   $('#modalReversed').textContent = card.meaning_rev;
@@ -901,13 +991,14 @@ function zodiacRange(sign){
 function loadHoroscope(){
   const birth = $('#birthdayInput').value;
   if(!birth) return;
-  const sign = AstrologyEngine.zodiacFromDate(birth.slice(5));
+  const sign = AstrologyEngine.zodiacFromBirthdate ? AstrologyEngine.zodiacFromBirthdate(birth) : AstrologyEngine.zodiacFromDate(birth.slice(5));
   const signInfo = AstrologyEngine.signOf(signToLongitude(sign));
   $('#astroResult').classList.remove('hidden');
   $('#zodiacSymbol').textContent = signInfo.symbol;
   $('#zodiacName').textContent = sign;
-  $('#zodiacDates').textContent = zodiacRange(sign);
-  $('#horoscopeText').innerHTML = horoscopeText(sign, APP.horoTab);
+  $('#zodiacDates').textContent = zodiacRange(sign) + ' · the usual dates';
+  $('#horoscopeText').innerHTML = horoscopeText(sign, APP.horoTab)
+    + '<p class="meta-copy">This sign is worked out from the Sun\u2019s real place at midday on your birth date, in your birth year — not from a fixed calendar table. The Sun changes sign at a different hour each year, so if you were born within about a day of a changeover, the hour you were born can still tip it to the neighbouring sign — a birth chart with your birth time settles it.</p>';
 }
 function signToLongitude(sign){
   const order = AstrologyEngine.SIGNS.indexOf(sign); return order*30 + 15;
@@ -1008,6 +1099,7 @@ function setupRisingRowDelegation(){
   });
 }
 
+const SKY_ACCURACY_NOTE = 'Accuracy, plainly: planet places come from a proper ephemeris (Astronomy Engine, built on the VSOP87 series), checked against published values to within about an arcminute for every body across 1900–2050 — far inside the tenth of a degree shown here. A planet within a fraction of a degree of a sign or decan edge can still sit either side of it in truth.';
 async function generateBirthChart(){
   $('#bcError').textContent = '';
   $('#bcRisingWrap')?.classList.add('hidden');
@@ -1022,9 +1114,9 @@ async function generateBirthChart(){
       APP.currentChart = result; updateChartSummaryToggle();
       $('#bcResult').classList.remove('hidden');
       $('#bcChartView').classList.add('hidden');
-      const locNote = rising.location ? `Location matched: ${rising.location.displayName}.` : 'No city match found — times shown in your local timezone.';
-      const tzNote = rising.iana ? ` Timezone: ${rising.iana}.` : '';
-      $('#bcTimeNote').textContent = `Chart ID ${result.publicId}. No birth time entered — select an estimated rising window below to cast with its midpoint, or enter a time manually.${locNote}${tzNote}`;
+      const locNote = rising.location ? `Location matched: ${rising.location.displayName}.` : 'No birth city entered, so no Rising windows are shown and the planets are worked out for noon Greenwich Mean Time.';
+      const tzNote = rising.iana ? ` Time zone: ${rising.iana}.` : '';
+      $('#bcTimeNote').textContent = `Chart ID ${result.publicId}. No birth time entered, so the planets are shown for noon${rising.location ? ' where you were born' : ''} and there is no Rising, Midheaven, or houses. The Moon moves about 13 degrees a day, so without a time it can be several degrees off and can even change sign that day; the slow planets barely move. ${rising.rows.length ? 'Each window below names the Rising sign at the middle of that two-hour window — the sign can change inside a window, so treat it as a guide, not a boundary. ' : ''}${locNote}${tzNote} ${SKY_ACCURACY_NOTE}`;
       
       $('#bcRisingRows').innerHTML = rising.rows.map(r => {
         const midpoint = r.midpoint || calculateWindowMidpoint(r.window);
@@ -1034,7 +1126,7 @@ async function generateBirthChart(){
         </tr>`;
       }).join('');
 
-      $('#bcRisingWrap').classList.remove('hidden');
+      $('#bcRisingWrap').classList.toggle('hidden', !rising.rows.length);
       result._fallbackHtml = planetsOnlyInterpretation(result.natal);
       $('#bcAiText').innerHTML = '<div class="reading-pending" role="status"><span class="pending-ornament" aria-hidden="true">\u2726</span><p>Reading your chart\u2026</p></div>';
       $('#bcTransitText').innerHTML = `<p><strong>Transit note:</strong> ${escapeHtml(result.transitSummary)}</p><p><strong>Today's energy:</strong> ${escapeHtml(result.today.text)}</p>${transitAspectList(result.aspects)}`;
@@ -1050,9 +1142,10 @@ async function generateBirthChart(){
     APP.currentChart = result; updateChartSummaryToggle();
     $('#bcResult').classList.remove('hidden');
     $('#bcChartView').classList.remove('hidden');
-    const locNote = result.location ? `Location matched: ${result.location.displayName}.` : 'No city match found — so Rising and Midheaven will be off.';
-    const tzNote = result.iana ? ` Timezone: ${result.iana} (daylight saving handled).` : '';
-    $('#bcTimeNote').textContent = `Chart ID ${result.publicId}. ${locNote}${tzNote}`;
+    const locNote = `Location matched: ${result.location.displayName}.${result.location.matchCount > 1 ? ` The place finder found ${result.location.matchCount} places with that name and used the first; if yours is a different one, add the state or country and cast it again.` : ''}`;
+    const tzNote = ` Time zone: ${result.iana} (daylight saving handled).`;
+    const dstNote = AstrologyEngine.dstNoteFor ? AstrologyEngine.dstNoteFor(dateStr, timeStr, result.iana) : '';
+    $('#bcTimeNote').textContent = `Chart ID ${result.publicId}. ${locNote}${tzNote}${dstNote ? ' ' + dstNote : ''} The wheel uses equal houses: twelve 30-degree houses counted from the Rising sign, numbered in the wheel. The Midheaven (MC) is plotted where it actually falls, which with equal houses is usually not the start of the tenth house. ${SKY_ACCURACY_NOTE}`;
     $('#bcWheel').innerHTML = result.wheelSvg;
     result._fallbackHtml = result.interpretation;
     $('#bcAiText').innerHTML = '<div class="reading-pending" role="status"><span class="pending-ornament" aria-hidden="true">\u2726</span><p>Reading your chart\u2026</p></div>';
@@ -1075,7 +1168,7 @@ function planetsOnlyInterpretation(natal){
   natal.forEach(p => { const el = ({Aries:'Fire',Taurus:'Earth',Gemini:'Air',Cancer:'Water',Leo:'Fire',Virgo:'Earth',Libra:'Air',Scorpio:'Water',Sagittarius:'Fire',Capricorn:'Earth',Aquarius:'Air',Pisces:'Water'})[p.sign]; counts[el] = (counts[el]||0)+1; });
   const element = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
   const elMeaning = {Fire:'initiative, passion, and visible momentum',Earth:'practicality, embodiment, and consistency',Air:'ideas, conversation, and pattern-making',Water:'intuition, sensitivity, and emotional depth'}[element];
-  return `<p><strong>Sun in ${escapeHtml(sun.sign)}</strong> (${sun.degree.toFixed(1)}°) marks your core drive; <strong>Moon in ${escapeHtml(moon.sign)}</strong> (${moon.degree.toFixed(1)}°) shapes your emotional weather.</p><p>Without a birth time the rising sign and houses stay unknown — but your planetary placements lean <strong>${element}</strong>: ${elMeaning}.</p><p>Check the table above for which rising sign matches your birth time, or enter a time and cast again.</p>`;
+  return `<p><strong>Sun in ${escapeHtml(sun.sign)}</strong> (${sun.degree.toFixed(1)}°) marks your core drive; <strong>Moon in ${escapeHtml(moon.sign)}</strong> (${moon.degree.toFixed(1)}°) shapes your emotional weather.</p><p>Without a birth time the Rising sign, Midheaven, and houses stay unknown, and the Moon above is a noon Moon that can be several degrees from your real one — but your planetary placements lean <strong>${element}</strong>: ${elMeaning}.</p><p>Check the table above for which rising sign matches your birth time, or enter a time and cast again.</p>`;
 }
 function transitAspectList(aspects=[]){
   if(!aspects.length) return '';
@@ -1253,7 +1346,7 @@ function shareReading(){
   }))));
   const url = `${location.origin}${location.pathname}#reading=${payload}`;
   navigator.clipboard?.writeText(url).catch(()=>{});
-  alert('Share link copied. Anyone opening it will see this reading.');
+  alert('Share link copied. The link itself carries your question, the date, the cards, and the reading text, so anyone opening it will see all of that.');
 }
 function validatedSharedReading(raw){
   if(!raw || typeof raw !== 'object') return null;

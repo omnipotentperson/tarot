@@ -125,20 +125,21 @@
     const s = settings();
     const t = C.technique(reading, { ...s, significator:reading.significator || s.significator });
     const b = t.balance, q = t.quintessence;
-    const pairs = t.pairs.length ? `<div class="table-wrap"><table class="veil-table"><caption>Elemental dignities — only positions that touch on the board</caption>
-      <thead><tr><th>Touching positions</th><th>Cards</th><th>Elements</th><th>Rule</th></tr></thead><tbody>
+    const pairs = t.pairs.length ? `<div class="table-wrap"><table class="veil-table"><caption>Elemental dignities — only positions linked in the spread's design</caption>
+      <thead><tr><th>Linked positions</th><th>Cards</th><th>Elements</th><th>Rule</th></tr></thead><tbody>
       ${t.pairs.map(p=>`<tr><td>${p.i+1}. ${esc(p.positions[0])} + ${p.j+1}. ${esc(p.positions[1])}</td>
         <td>${esc(p.cards[0])} · ${esc(p.cards[1])}</td><td>${esc(p.elements[0])} + ${esc(p.elements[1])}</td>
         <td>${esc(p.rule)}</td></tr>`).join('')}</tbody></table></div>
       <p>Net dignity by position: ${t.net.map((n,i)=>`${i+1} ${n>0?'+':''}${n}`).join(' · ')}. Positive cards are supported by their neighbours; negative ones are being argued with.</p>`
-      : '<p>One card, or no touching positions defined, so there are no dignities to judge.</p>';
+      : '<p>One card, or no linked positions defined, so there are no dignities to judge.</p>';
     return `<p class="meta-copy">Technique worked out on this device, the same way every time. Traditions differ, so the conventions are yours to choose — the arithmetic is always shown.</p>
       <div class="form-grid tool-form">
-        ${select('convDignity','Dignity scheme',[['golden-dawn','Golden Dawn (friendly / hostile)'],['simple-opposites','Simple opposites']],s.dignityScheme)}
+        ${select('convDignity','Dignity scheme',[['golden-dawn','Golden Dawn-derived (modern, this site’s scores)'],['simple-opposites','Simple opposites']],s.dignityScheme)}
         ${select('convCourts','Court cards in quintessence',[['exclude','Excluded'],['eleven','Page 11 – King 14'],['low','Page 1 – King 4']],s.courtValues)}
         ${select('convMajors','Major Arcana',[['number','Their number'],['exclude','Excluded']],s.majorValues)}
         ${select('convFool','The Fool counts as',[['0','0'],['22','22']],s.foolValue)}
-        ${select('convReduction','Reduction',[['digits','Add the digits'],['modulo','Subtract 22s']],s.reduction)}
+        ${select('convReversed','Reversed cards in quintessence',[['ignore','Count the same as upright'],['subtract','Subtract their value']],s.reversedMode)}
+        ${select('convReduction','Reduction',[['digits','Add the digits'],['modulo','Subtract 22s'],['stop22','Stop at 22 (The Fool)']],s.reduction)}
       </div>
       <h4>Elemental dignities</h4>${pairs}
       <h4>Quintessence</h4>
@@ -158,9 +159,9 @@
     const rows = contactRows(reading);
     const hasChart = Boolean(APP.currentChart?.natal?.length);
     const cell = list => list.length ? list.map(c=>`${esc(c.body)} ${c.degree}° ${esc(c.sign)}`).join('<br>') : '<span class="meta-copy">—</span>';
-    return `<p class="meta-copy">Golden Dawn-style attributions: decans for 2–10, sign / planet / element for Majors, 30° spans for courts.
+    return `<p class="meta-copy">Golden Dawn-style attributions: decans for 2–10, sign / planet / element for Majors, 30° spans for courts, matched here to the card's own name and picture, following Book T (tables that map by Golden Dawn office and rank swap the King and Knight spans; the Queens are the same either way). Aces and Pages get the three signs of their element as this site's broad reference grouping, not Book T, and the elements used for planetary Majors are this site's working table.
       A contact means the planet actually falls inside the card's span. Aces, Pages, and elemental Majors are too broad to claim contacts.
-      ${hasChart ? 'Natal contacts use the chart cast this session; birth date, time, and city never leave this page.' : 'No chart cast this session, so this is the sky at reading time only. Cast a birth chart to add natal contacts.'}</p>
+      ${hasChart ? 'Natal contacts use the chart cast this session. Casting it looked the city up with the OpenStreetMap place finder and its time zone with timeapi.io; the typed birth date and time were not sent to either, or to AI.' : 'No chart cast this session, so this is the sky at reading time only. Cast a birth chart to add natal contacts.'}</p>
       <div class="table-wrap"><table class="veil-table"><caption>Cards and sky, by degree</caption>
       <thead><tr><th>Position</th><th>Card</th><th>Correspondence</th>${hasChart?'<th>Natal contacts</th>':''}<th>Sky at reading time</th><th>Ruler</th></tr></thead><tbody>
       ${rows.map(r=>`<tr><td>${r.index+1}. ${esc(r.position)}</td><td><strong>${esc(r.card)}</strong>${r.reversed?' ↻':''}</td>
@@ -182,7 +183,7 @@
   function textFirstHtml(reading){
     return `<div class="tool-row"><button type="button" class="ghost-btn" id="listenBtn">Listen to this reading</button>
       <button type="button" class="ghost-btn" id="stopListenBtn">Stop</button></div>
-      <p class="meta-copy">The whole spread as ordered text — no images, no dragging, every card described in plain words.</p>
+      <p class="meta-copy">Every position, card, orientation, picture description, and meaning as ordered text — no images, no dragging. The interpretation and the other tools stay in the reading above; this table does not repeat them. Listen uses your browser’s own voice, and some browsers make that voice with an online service, so the reading words may leave the device for speech.</p>
       <div class="table-wrap"><table class="veil-table text-first"><caption>${esc(reading.spread?.title || SPREAD_CONFIGS[reading.spreadType]?.title || 'Reading')}${reading.intention?` — ${esc(reading.intention)}`:''}</caption>
       <thead><tr><th>#</th><th>Position</th><th>Card</th><th>What the card shows</th><th>Meaning here</th></tr></thead><tbody>
       ${reading.draws.map((d,i)=>`<tr><td>${i+1}</td><td>${esc(reading.positions[i]||'')}</td>
@@ -250,7 +251,7 @@
       ${tool('text','✦ Text-only reading and listening',textFirstHtml(reading), settings().textFirst)}
     </section>`;
     $$('[data-tool]', el).forEach(d => d.addEventListener('toggle', () => { if(d.open) openTool = d.dataset.tool; }));
-    const conv = { convDignity:'dignityScheme', convCourts:'courtValues', convMajors:'majorValues', convReduction:'reduction' };
+    const conv = { convDignity:'dignityScheme', convCourts:'courtValues', convMajors:'majorValues', convReduction:'reduction', convReversed:'reversedMode' };
     Object.entries(conv).forEach(([id,key]) => $('#'+id)?.addEventListener('change', e => {
       settings()[key] = e.target.value; saveStore(); openTool='technique'; renderReadingTools(reading); }));
     $('#convFool')?.addEventListener('change', e => { settings().foolValue = Number(e.target.value); saveStore(); openTool='technique'; renderReadingTools(reading); });
@@ -314,7 +315,7 @@
     if(type === 'shadow') return t.shadow.card
       ? `Underneath sits ${t.shadow.card}${t.shadow.reversed?' reversed':''}: ${meaning({card:byName(t.shadow.card),reversed:t.shadow.reversed})}. That is the part of the question nobody said out loud.`
       : `No base card was captured, so look at the missing suits instead: ${b.missingSuits.join(', ') || 'none missing'}. What a spread leaves out is often the shadow.`;
-    if(type === 'next-step') return `The smallest step the cards support comes from ${last.card.name}: one concrete action that expresses ${meaning(last)}, done before you draw again.`;
+    if(type === 'next-step') return `The smallest step to consider comes from ${last.card.name} (${meaning(last)}): write down one checkable thing that follows from it — a question to ask, a fact to get, or a step small enough to take — before you draw again. That is not an instruction to act out whatever the card names.`;
     if(type === 'what-am-i-missing') return `Check the balance: ${b.majors} Major Arcana, ${b.reversed} reversed, missing ${b.missingSuits.join(', ') || 'no suit'}. The quintessence is ${t.quintessence.card || 'unresolved'} (${t.quintessence.steps.join(' ')}). That summary card is usually the thing being underweighted.`;
     if(type === 'if-i-wait') return `Waiting keeps you with ${first.card.name} — ${meaning(first)} — and postpones ${last.card.name}. The spread does not say waiting is wrong; it says the first card is the price of it.`;
     return `Plainly: this starts with ${first.card.name} (${meaning(first)}) and ends with ${last.card.name} (${meaning(last)}). Everything between is how you get from one to the other.`;
@@ -329,7 +330,9 @@
       ${select('setContrast','Contrast',[['standard','Standard'],['high','High contrast']],s.contrast)}
       ${select('setMotion','Motion and shuffle',[['full','Full — brief shuffle, cards turn over'],['reduced','Reduced'],['off','Off — cards appear at once']],s.motion)}
       <div class="form-group"><label for="setSignificator">Your significator <span class="meta-copy">(optional)</span></label>
-        <input id="setSignificator" list="cardNames" value="${esc(s.significator)}" placeholder="e.g. Queen of Cups" autocomplete="off"></div>
+        <input id="setSignificator" list="cardNames" value="${esc(s.significator)}" placeholder="e.g. Queen of Cups" autocomplete="off">
+        <p class="meta-copy">Your significator stays in the deck and can be drawn like any other card; when it is, the technique panel says so plainly. Clear the box to stop using one.</p></div>
+      ${check('setAi','Use AI readings when they are available (off means readings are made on this device only, and nothing is sent)',s.aiEnabled)}
       ${check('setPause','Pause for my first impression before the interpretation',s.firstImpressionPause)}
       ${check('setTextFirst','Open the text-only reading by default',s.textFirst)}
     </div><p class="meta-copy">Saved on this device. Your device's reduced-motion setting is always respected.</p>`;
@@ -337,6 +340,7 @@
   function bindSettings(){
     const map = { setText:'textSize', setContrast:'contrast', setMotion:'motion' };
     Object.entries(map).forEach(([id,key]) => $('#'+id)?.addEventListener('change', e => { settings()[key]=e.target.value; saveStore(); applySettings(); }));
+    $('#setAi')?.addEventListener('change', e => { settings().aiEnabled = e.target.checked; saveStore(); });
     $('#setPause')?.addEventListener('change', e => { settings().firstImpressionPause = e.target.checked; saveStore(); });
     $('#setTextFirst')?.addEventListener('change', e => { settings().textFirst = e.target.checked; saveStore(); });
     $('#setSignificator')?.addEventListener('change', e => { settings().significator = C.resolveCard(e.target.value) || ''; e.target.value = settings().significator; saveStore(); });
@@ -374,11 +378,16 @@
     }
     return SPREAD_CONFIGS[key] ? { spreadType:key, spread:null, positions:SPREAD_CONFIGS[key].positions } : null;
   }
+  // While a journal lock exists, a first impression is held in memory
+  // only. Writing it into the saved draft would leave journal words
+  // readable on the device, locked or not.
+  let physicalFirstInMemory = '';
+  const firstImpressionHeld = () => Boolean(window.Ledger?.journalEncrypted?.() || window.Ledger?.journalLocked?.());
   function physicalDraft(){
     const d = store.resume.physical || {};
     return { deckId:d.deckId||'', spreadKey:d.spreadKey||'three', intention:d.intention||'',
       entries:Array.isArray(d.entries)?d.entries:[], shadow:d.shadow||'', shadowReversed:Boolean(d.shadowReversed),
-      firstImpression:d.firstImpression||'' };
+      firstImpression: firstImpressionHeld() ? physicalFirstInMemory : (d.firstImpression||'') };
   }
   function renderPhysical(){
     const el = $('#physicalContent'); if(!el) return;
@@ -427,27 +436,28 @@
         <span class="tool-row"><button type="button" class="mini-btn" data-deck-use="${esc(x.id)}">Use</button>
         <button type="button" class="mini-btn" data-deck-delete="${esc(x.id)}">Delete profile</button></span></div>`;}).join('')}</div>` : ''}`;
     const persist = () => {
+      physicalFirstInMemory = $('#physFirst').value;
       store.resume.physical = { deckId:$('#physDeck').value, spreadKey:$('#physSpread').value,
         intention:$('#physIntention').value, shadow:$('#physShadow').value, shadowReversed:$('#physShadowRev').checked,
-        firstImpression:$('#physFirst').value,
+        firstImpression: firstImpressionHeld() ? '' : $('#physFirst').value,
         entries:chosen.positions.map((p,i)=>({ card:$(`#physCard${i}`)?.value || '', reversed:Boolean($(`#physRev${i}`)?.checked) })) };
       saveStore();
     };
     $$('#physicalContent input, #physicalContent textarea').forEach(x=>x.addEventListener('input', persist));
     $('#physDeck').addEventListener('change', () => { persist(); renderPhysical(); });
     $('#physSpread').addEventListener('change', e => {
-      store.resume.physical = { ...physicalDraft(), spreadKey:e.target.value, entries:[] }; saveStore(); renderPhysical(); });
-    $('#clearPhysicalBtn').addEventListener('click', () => { delete store.resume.physical; saveStore(); renderPhysical(); });
+      store.resume.physical = { ...physicalDraft(), firstImpression: firstImpressionHeld() ? '' : physicalDraft().firstImpression, spreadKey:e.target.value, entries:[] }; saveStore(); renderPhysical(); });
+    $('#clearPhysicalBtn').addEventListener('click', () => { delete store.resume.physical; physicalFirstInMemory=''; saveStore(); renderPhysical(); });
     $('#readPhysicalBtn').addEventListener('click', () => { persist(); readPhysical(chosen); });
     $('#addDeckBtn')?.addEventListener('click', () => {
       const v = C.validateDeck({ id:newId(), name:$('#newDeckName').value, kind:$('#newDeckKind').value,
         significator:C.resolveCard($('#newDeckSig').value), notes:$('#newDeckNotes').value });
       if(!v.ok) return alert(v.errors.join('\n'));
       store.decks.push(v.value);
-      store.resume.physical = { ...physicalDraft(), deckId:v.value.id };
+      store.resume.physical = { ...physicalDraft(), firstImpression: firstImpressionHeld() ? '' : physicalDraft().firstImpression, deckId:v.value.id };
       saveStore(); renderPhysical();
     });
-    $$('[data-deck-use]', el).forEach(b=>b.addEventListener('click',()=>{ store.resume.physical={...physicalDraft(),deckId:b.dataset.deckUse}; saveStore(); renderPhysical(); }));
+    $$('[data-deck-use]', el).forEach(b=>b.addEventListener('click',()=>{ store.resume.physical={...physicalDraft(),firstImpression: firstImpressionHeld() ? '' : physicalDraft().firstImpression,deckId:b.dataset.deckUse}; saveStore(); renderPhysical(); }));
     $$('[data-deck-delete]', el).forEach(b=>b.addEventListener('click',()=>{
       if(!confirm('Delete this deck profile? Readings made with it stay in your journal.')) return;
       store.decks = store.decks.filter(x=>x.id!==b.dataset.deckDelete); saveStore(); renderPhysical(); }));
@@ -514,7 +524,7 @@
       journal:d.firstImpression.trim() ? { firstImpression:d.firstImpression.trim().slice(0,1500),
         firstImpressionBeforeAi:true, firstImpressionAt:new Date().toISOString(), updatedAt:new Date().toISOString() } : null,
       interpretation:'' };
-    delete store.resume.physical; saveStore();
+    delete store.resume.physical; physicalFirstInMemory = ''; saveStore();
     presentReading(reading, true);
   }
   function presentReading(reading, enhance=false){
@@ -537,7 +547,19 @@
   function renderToday(){
     const el = $('#todayContent'); if(!el) return;
     const now = new Date(), phase = AstrologyEngine.moonPhase(now);
-    const moon = C.moonWindow(phase.age, now);
+    // Next new/full Moons from the real elongation, bisected on this
+    // device — the same sums as the Moon calendar, good to minutes —
+    // with the mean-cycle estimate only as a fallback.
+    let moon = C.moonWindow(phase.age, now);
+    try {
+      const elong = dt => { const s = AstrologyEngine.getPlanetSet(dt);
+        return ((s.find(p=>p.name==='Moon').lon - s.find(p=>p.name==='Sun').lon) % 360 + 360) % 360; };
+      const events = window.LedgerCore?.moonEvents(now, 2, elong) || [];
+      const nextFull = events.find(e => e.kind === 'Full Moon')?.date;
+      const nextNew = events.find(e => e.kind === 'New Moon')?.date;
+      if(nextFull && nextNew) moon = { nextFull, nextNew,
+        note:'Next new and full Moons worked out on this device from the real Sun and Moon; checked within a few minutes of published 2026 moments. The phase name covers a stretch of about 3.7 days, and the age in days is counted on the average cycle.' };
+    } catch(e){ /* mean-cycle fallback above stands */ }
     const sky = AstrologyEngine.getPlanetSet(now);
     const fmt = d => d.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     const chart = APP.currentChart;
@@ -545,7 +567,7 @@
     el.innerHTML = `
       <div class="home-grid">
         <div class="home-card static"><strong>${esc(phase.name)} ${esc(phase.symbol||'')}</strong>
-          <span>Moon about ${phase.age.toFixed(1)} days old in ${esc(sky.find(p=>p.name==='Moon')?.sign||'')}. Next full Moon about ${esc(fmtDate(moon.nextFull))}, next new Moon about ${esc(fmtDate(moon.nextNew))}.</span>
+          <span>Moon about ${phase.age.toFixed(1)} days old in ${esc(sky.find(p=>p.name==='Moon')?.sign||'')}, about ${phase.illumination}% lit. Next full Moon about ${esc(fmtDate(moon.nextFull))}, next new Moon about ${esc(fmtDate(moon.nextNew))}.</span>
           <span class="meta-copy">${esc(moon.note)}</span>
           <button type="button" class="mini-btn" data-window="moon">Reflect with the Moon · 3 cards</button></div>
         <div class="home-card static"><strong>Sun in ${esc(sky.find(p=>p.name==='Sun')?.sign||'')}</strong>
@@ -564,7 +586,7 @@
         </tbody></table></div>
         <div class="result-actions"><button type="button" class="ghost-btn" data-window="transit">Reflect on the strongest transit · 3 cards</button></div>`
         : '<p>No major transit aspects within the usual orbs today. A quiet sky is also an answer.</p>')
-      : `<p>Cast a birth chart and your actual transit contacts appear here, by degree. Birth date and time never leave this page.</p>
+      : `<p>Cast a birth chart and your actual transit contacts appear here, by degree. The typed birth date and time are not sent to the place finder or to AI, though planet degrees can narrow the moment.</p>
          <div class="result-actions"><button type="button" class="ghost-btn" data-go-today="birthchart">Cast my chart</button></div>`}
       <p class="meta-copy">These are windows for reflection, worked out from real positions. Nothing here promises an outcome or a date.</p>`;
     decorateTables(el);
@@ -772,7 +794,7 @@
       APP.currentCustomSpread=store.spreads.find(s=>s.id===b.dataset.sRead); APP.currentSpread='custom';
       renderSpreadCards(); renderCustomSpreads(); go('draws'); }));
     $$('[data-s-physical]',el).forEach(b=>b.addEventListener('click',()=>{
-      store.resume.physical={...physicalDraft(),spreadKey:`custom:${b.dataset.sPhysical}`,entries:[]};
+      store.resume.physical={...physicalDraft(),firstImpression: firstImpressionHeld() ? '' : physicalDraft().firstImpression,spreadKey:`custom:${b.dataset.sPhysical}`,entries:[]};
       saveStore(); renderPhysical(); go('physical'); }));
     $$('[data-s-edit]',el).forEach(b=>b.addEventListener('click',()=>loadBuilder(store.spreads.find(s=>s.id===b.dataset.sEdit),'')));
     $$('[data-s-delete]',el).forEach(b=>b.addEventListener('click',()=>{
@@ -803,7 +825,8 @@
     const el = $('#grimoireContent'); if(!el) return;
     const p = importPending;
     el.innerHTML = `
-      <p class="meta-copy">${APP.readings.length} readings · ${store.decks.length} decks · ${store.spreads.length} spreads · ${Object.keys(APP.favorites.cards||{}).length} favorite cards. Saved only in this browser until you download a copy. The restorable file is the one to bring back here; the plain text file is for reading anywhere.</p>
+      <p class="meta-copy">${APP.readings.length} readings · ${store.decks.length} decks · ${store.spreads.length} spreads · ${Object.keys(APP.favorites.cards||{}).length} favorite cards. Saved only in this browser until you download a copy. The restorable file holds readings (with journal notes, when unlocked), deck profiles, your spreads, favorites, and display settings, and is the one to bring back here. The plain text file and print hold readings, decks, and spreads for reading anywhere. None of them holds study boxes, learning ticks, drafts, tone or theme choices, your 18-or-over answer, or a chart cast this visit — so a download is your grimoire, not everything this browser remembers.</p>
+      ${window.Ledger?.journalLocked() ? '<p class="storage-warning" role="alert">Your journal is locked, so downloads and imports are paused here. A file made now would quietly leave your journal notes out, and a file brought in now could not keep its journal notes. Unlock the journal first.</p>' : ''}
       ${APP.storageWarning?`<p class="storage-warning" role="alert">${esc(APP.storageWarning)}</p>`:''}
       <h3 class="reading-notes-title">Take it with you</h3>
       <div class="result-actions">
@@ -843,10 +866,12 @@
         <button type="button" class="ghost-btn" id="gCancel">Cancel</button></div>
       </div>` : ''}
       <div id="grimoirePrint" class="hidden"></div>`;
-    $('#gJson').addEventListener('click', () =>
-      download('the-decan-ledger-grimoire.json', JSON.stringify(C.exportGrimoire(grimoireState()),null,2), 'application/json'));
-    $('#gMd').addEventListener('click', () => download('the-decan-ledger-grimoire.md', C.grimoireMarkdown(grimoireState())));
-    $('#gPrint').addEventListener('click', () => {
+    const lockedOut = () => { if(!window.Ledger?.journalLocked()) return false;
+      const e = $('#gError'); if(e) e.textContent = 'Your journal is locked. Unlock it first, so nothing is left out quietly.'; return true; };
+    $('#gJson').addEventListener('click', () => { if(lockedOut()) return;
+      download('the-decan-ledger-grimoire.json', JSON.stringify(C.exportGrimoire(grimoireState()),null,2), 'application/json'); });
+    $('#gMd').addEventListener('click', () => { if(lockedOut()) return; download('the-decan-ledger-grimoire.md', C.grimoireMarkdown(grimoireState())); });
+    $('#gPrint').addEventListener('click', () => { if(lockedOut()) return;
       $('#grimoirePrint').innerHTML = `<div class="grimoire-reading-text">${APP.readings.map(r=>`
         <div class="grimoire-reading-title">${esc(r.spread?.title || SPREAD_CONFIGS[r.spreadType]?.title || 'Reading')} · ${esc(fmtDate(r.createdAt))}</div>
         ${r.intention?`<p><strong>Question:</strong> ${esc(r.intention)}</p>`:''}
@@ -856,14 +881,14 @@
         ${r.journal?.happened?`<p><strong>What happened:</strong> ${esc(r.journal.happened)}</p>`:''}`).join('') || '<p>No readings yet.</p>'}</div>`;
       printSection('grimoirePrint','My Grimoire');
     });
-    $('#gEncrypted').addEventListener('click', async () => {
+    $('#gEncrypted').addEventListener('click', async () => { if(lockedOut()) return;
       const a=$('#gPass').value, b=$('#gPass2').value;
       if(a!==b) return void ($('#gEncError').textContent='The passphrases do not match.');
       try { download('the-decan-ledger-grimoire.encrypted.json',
         await C.encryptText(JSON.stringify(C.exportGrimoire(grimoireState())), a), 'application/json'); }
       catch(e){ $('#gEncError').textContent=e.message; }
     });
-    $('#gFile').addEventListener('change', async e => {
+    $('#gFile').addEventListener('change', async e => { if(lockedOut()) return;
       const file = e.target.files[0]; if(!file) return;
       if(file.size > C.LIMITS.importBytes) return void ($('#gError').textContent='That file is over the 2 MB size limit.');
       try {
@@ -877,7 +902,7 @@
       } catch(err){ $('#gError').textContent = err.message || 'That file could not be read.'; }
     });
     $('#gCancel')?.addEventListener('click', () => { importPending=null; renderGrimoire(); });
-    $('#gApply')?.addEventListener('click', () => {
+    $('#gApply')?.addEventListener('click', () => { if(lockedOut()) return;
       const strategy = document.querySelector('input[name="gStrategy"]:checked')?.value || 'keep-mine';
       const merged = C.mergeGrimoire(
         { readings:APP.readings, decks:store.decks, spreads:store.spreads, favorites:APP.favorites },
@@ -895,7 +920,9 @@
   // --- Wiring -----------------------------------------------------------------------
   function onSection(id){
     if(!id) return;
-    store.resume.section = id; saveStore();
+    // The safety page is never remembered as where you left off.
+    if(id === 'safety'){ if(store.resume.section === 'safety'){ delete store.resume.section; saveStore(); } }
+    else { store.resume.section = id; saveStore(); }
     if(id==='home') renderHome();
     else if(id==='today') renderToday();
     else if(id==='journal') renderJournal();
@@ -927,6 +954,7 @@
     onChartCast:() => { renderToday(); if(APP.currentReading) renderReadingTools(APP.currentReading); },
     renderHome, renderPhysical, renderToday, renderJournal, renderBuilder, renderGrimoire,
     renderReadingTools, renderCustomSpreads, presentReading, settings, settingsHtml, bindSettings, nextTurning,
+    aiEnabled:() => settings().aiEnabled !== false,
     _store:() => store, _saveStore:saveStore, _setOpenTool:id => { openTool=id; }
   };
 })();

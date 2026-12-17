@@ -65,10 +65,16 @@
       r * (sin(p.N)*cos(v+p.w) + cos(p.N)*sin(v+p.w)*cos(p.i)),
       r * (cos(p.N)*cos(v+p.w) - sin(p.N)*sin(v+p.w)*cos(p.i))
     ));
-    const Ms = fixAngle(planetElements('Earth', d).M + planetElements('Earth', d).w);
-    const Mm = fixAngle(p.M + p.w + p.N);
-    const D = fixAngle(lon - Ms);
-    const F = fixAngle(lon - p.N);
+    // Schlyter's perturbation arguments: Ms/Mm are mean ANOMALIES, not
+    // longitudes. Ls = Ms + ws, Lm = Mm + wm + Nm, D = Lm - Ls, F = Lm - Nm.
+    // (The 'Earth' elements above are the Sun's geocentric elements.)
+    const sun = planetElements('Earth', d);
+    const Ms = fixAngle(sun.M);
+    const Mm = fixAngle(p.M);
+    const Ls = fixAngle(Ms + sun.w);
+    const Lm = fixAngle(Mm + p.w + p.N);
+    const D = fixAngle(Lm - Ls);
+    const F = fixAngle(Lm - p.N);
     lon += -1.274 * sin(fixAngle(Mm - 2*D))
          + 0.658 * sin(2*D)
          - 0.186 * sin(Ms)
@@ -91,6 +97,26 @@
     const xg = p.x + earth.x; // earth vector points sunward in this convention
     const yg = p.y + earth.y;
     return fixAngle(atan2(yg, xg));
+  }
+  // --- The real ephemeris --------------------------------------------------
+  // Planet places come from Astronomy Engine (Don Cross, MIT; the
+  // vendored astronomy-engine.min.js, a truncated VSOP87 series),
+  // checked against JPL Horizons-class values: worst longitude error
+  // about a third of an arcminute for any body across 1900–2050. The
+  // simplified Schlyter sums above remain only as a fallback for
+  // contexts where the vendored file did not load (their Jupiter and
+  // Saturn can be out by up to about half a degree in far years, which
+  // is exactly what this replaces).
+  const AE = (typeof globalThis !== 'undefined' && globalThis.Astronomy) || null;
+  function aeLongitude(name, date){
+    if(!AE) return null;
+    try {
+      if(name === 'Sun') return fixAngle(AE.SunPosition(date).elon);
+      if(name === 'Moon') return fixAngle(AE.EclipticGeoMoon(date).lon);
+      const body = AE.Body && AE.Body[name];
+      if(!body) return null;
+      return fixAngle(AE.Ecliptic(AE.GeoVector(body, date, true)).elon);
+    } catch(e){ return null; }
   }
   function signOf(lon){
     const index = Math.floor(fixAngle(lon)/30);
@@ -117,14 +143,17 @@
   async function geocodeCity(query){
     if(!query || !query.trim()) return null;
     try {
-      const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(query.trim());
+      const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=' + encodeURIComponent(query.trim());
       const res = await fetch(url, {headers:{'Accept':'application/json'}});
       const data = await res.json();
       if(!data || !data[0]) return null;
       return {
         lat: Number(data[0].lat),
         lon: Number(data[0].lon),
-        displayName: data[0].display_name
+        displayName: data[0].display_name,
+        // How many places share this name, so the chart can say when
+        // the first match might be the wrong Springfield.
+        matchCount: Array.isArray(data) ? data.length : 1
       };
     } catch(e){ return null; }
   }
@@ -161,6 +190,34 @@
     }
     return new Date(guess);
   }
+  // Daylight-saving honesty: some wall-clock times never happen (the
+  // spring gap) and some happen twice (the autumn fold). Detect both and
+  // say so, instead of quietly casting whichever instant the conversion
+  // lands on. Returns '' for an ordinary time.
+  function dstNoteFor(dateStr, timeStr, iana){
+    if(!iana || !timeStr) return '';
+    try {
+      const utc = zonedLocalToUTC(dateStr, timeStr, iana);
+      const parts = {};
+      new Intl.DateTimeFormat('en-US', { timeZone:iana, hour12:false, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' })
+        .formatToParts(utc).forEach(p => { parts[p.type] = p.value; });
+      const [y,m,d] = dateStr.split('-').map(Number);
+      const [hh,mm] = timeStr.split(':').map(Number);
+      const sameWall = +parts.year === y && +parts.month === m && +parts.day === d
+        && (+parts.hour % 24) === hh && +parts.minute === (mm || 0);
+      if(!sameWall)
+        return 'That clock time never happened on that date \u2014 the clocks sprang forward over it. The chart is cast for the moment the conversion lands on, just after the gap; if the birth was recorded some other way, the Rising sign near a boundary could differ.';
+      const wallUTC = Date.UTC(y, m-1, d, hh, mm || 0);
+      const offA = zoneOffsetMinutes(iana, new Date(utc.getTime() - 90*60000));
+      const offB = zoneOffsetMinutes(iana, new Date(utc.getTime() + 90*60000));
+      if(offA !== offB){
+        const other = wallUTC - (offA === zoneOffsetMinutes(iana, utc) ? offB : offA) * 60000;
+        if(other !== utc.getTime())
+          return 'That clock time happened twice on that date \u2014 the clocks fell back over it. The chart uses the first of the two; if the birth was in the second, the Rising sign near a boundary could differ.';
+      }
+    } catch(e){ /* a note is a courtesy, never a reason to fail a chart */ }
+    return '';
+  }
   function viewerTimezone(){
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; }
     catch(e){ return null; }
@@ -169,18 +226,24 @@
     const d = daysSinceJ2000(dateUTC);
     const symbols = {Sun:'☉',Moon:'☽',Mercury:'☿',Venus:'♀',Mars:'♂',Jupiter:'♃',Saturn:'♄',Uranus:'♅',Neptune:'♆'};
     return PLANETS.map(name => {
-      const lon = planetLongitude(name,d);
+      const ae = aeLongitude(name, dateUTC);
+      const lon = ae != null ? ae : planetLongitude(name,d);
       const sign = signOf(lon);
       return {name, lon, sign: sign.name, signSymbol: sign.symbol, degree: sign.degree, symbol: symbols[name]};
     });
   }
   function moonPhase(date){
-    const localNoon = new Date(date);
-    localNoon.setHours(12, 0, 0, 0);
+    // The phase angle is the real elongation — the Moon's actual
+    // longitude minus the Sun's, at the moment asked about (no snapping
+    // to noon). The age in days is still counted on the mean cycle, so
+    // it is labelled approximate wherever it is shown. Each named phase
+    // covers a 45-degree stretch, about 3.7 days.
     const synodicMonth = 29.530588853;
     const knownNewMoonJD = 2451550.25972;
-    const age = ((julianDay(localNoon) - knownNewMoonJD) % synodicMonth + synodicMonth) % synodicMonth;
-    const diff = age / synodicMonth * 360;
+    const age = ((julianDay(date) - knownNewMoonJD) % synodicMonth + synodicMonth) % synodicMonth;
+    const d = daysSinceJ2000(date);
+    const moonLon = aeLongitude('Moon', date), sunLon = aeLongitude('Sun', date);
+    const diff = fixAngle((moonLon != null ? moonLon : moonPosition(d).lon) - (sunLon != null ? sunLon : sunPosition(d).lon));
     const phases = [
       {name:'New Moon', symbol:'🌑'},
       {name:'Waxing Crescent', symbol:'🌒'},
@@ -192,7 +255,9 @@
       {name:'Waning Crescent', symbol:'🌘'}
     ];
     const idx = Math.round(diff / 45) % 8;
-    return {...phases[idx], angle: diff, age, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time'};
+    return {...phases[idx], angle: diff, age,
+      illumination: Math.round((1 - Math.cos(diff * DEG)) / 2 * 100),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time'};
   }
   function dominantElement(planets){
     const counts = {Fire:0,Earth:0,Air:0,Water:0};
@@ -265,7 +330,7 @@
       return v || '#c9a84c';
     } catch(e){ return '#c9a84c'; }
   }
-  function wheelSvg(natal, transits, ascLon){
+  function wheelSvg(natal, transits, ascLon, mcLon){
     const gold = themeGold();
     const size = 420, c = size/2, rOuter = 190, rInner = 120;
     const zodiac = Array.from({length:12}).map((_,i)=>{
@@ -274,10 +339,18 @@
       const y = c + Math.sin((angle+15)*DEG) * 155;
       return `<g><line x1="${c}" y1="${c}" x2="${c + Math.cos(angle*DEG)*rOuter}" y2="${c + Math.sin(angle*DEG)*rOuter}" stroke="${gold}" stroke-opacity="0.16" stroke-width="1"/><text x="${x}" y="${y}" fill="${gold}" fill-opacity="0.9" font-size="22" text-anchor="middle" dominant-baseline="middle">${SIGN_SYMBOLS[i]}</text></g>`;
     }).join('');
+    // Equal houses, plainly: twelve 30-degree houses counted from the
+    // Rising sign, numbered in the wheel. The Midheaven is plotted where
+    // it actually falls, which in equal houses is usually not the tenth
+    // house cusp, and the chart note says so.
     const houses = Array.from({length:12}).map((_,i)=>{
       const angle = ascLon + i*30 - 90;
-      return `<line x1="${c}" y1="${c}" x2="${c + Math.cos(angle*DEG)*rInner}" y2="${c + Math.sin(angle*DEG)*rInner}" stroke="rgba(245,237,224,0.11)" stroke-width="1"/>`;
+      const mid = angle + 15;
+      return `<line x1="${c}" y1="${c}" x2="${c + Math.cos(angle*DEG)*rInner}" y2="${c + Math.sin(angle*DEG)*rInner}" stroke="rgba(245,237,224,0.11)" stroke-width="1"/><text x="${c + Math.cos(mid*DEG)*106}" y="${c + Math.sin(mid*DEG)*106}" fill="rgba(245,237,224,0.45)" font-size="10" text-anchor="middle" dominant-baseline="middle">${i+1}</text>`;
     }).join('');
+    const angleMark = (lon, label) => { if(lon == null) return '';
+      const a = fixAngle(lon) - 90;
+      return `<line x1="${c + Math.cos(a*DEG)*58}" y1="${c + Math.sin(a*DEG)*58}" x2="${c + Math.cos(a*DEG)*rOuter}" y2="${c + Math.sin(a*DEG)*rOuter}" stroke="${gold}" stroke-opacity="0.65" stroke-width="1.5"/><text x="${c + Math.cos(a*DEG)*176}" y="${c + Math.sin(a*DEG)*176}" fill="${gold}" font-size="11" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${label}</text>`; };
     function plot(set, radius, color){
       return set.map(p=>{
         const angle = fixAngle(p.lon) - 90;
@@ -286,45 +359,57 @@
         return `<g><circle cx="${x}" cy="${y}" r="11" fill="${color}" opacity="0.95"/><text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#0d0a12">${p.symbol}</text></g>`;
       }).join('');
     }
-    return `<svg viewBox="0 0 ${size} ${size}" aria-label="Birth chart wheel"><circle cx="${c}" cy="${c}" r="${rOuter}" fill="#130d1e" stroke="${gold}" stroke-opacity="0.35" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${rInner}" fill="none" stroke="${gold}" stroke-opacity="0.2" stroke-width="1.5"/>${zodiac}${houses}${plot(transits, 112, 'rgba(78,190,200,0.95)')}${plot(natal, 72, gold)}<text x="${c}" y="${c}" text-anchor="middle" fill="rgba(245,237,224,0.7)" font-size="12">ASC ${signOf(ascLon).symbol}</text></svg>`;
+    return `<svg viewBox="0 0 ${size} ${size}" aria-label="Birth chart wheel"><circle cx="${c}" cy="${c}" r="${rOuter}" fill="#130d1e" stroke="${gold}" stroke-opacity="0.35" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${rInner}" fill="none" stroke="${gold}" stroke-opacity="0.2" stroke-width="1.5"/>${zodiac}${houses}${angleMark(ascLon,'ASC')}${angleMark(mcLon,'MC')}${plot(transits, 112, 'rgba(78,190,200,0.95)')}${plot(natal, 72, gold)}<text x="${c}" y="${c-7}" text-anchor="middle" fill="rgba(245,237,224,0.7)" font-size="12">ASC ${signOf(ascLon).symbol}${mcLon == null ? '' : ` · MC ${signOf(mcLon).symbol}`}</text><text x="${c}" y="${c+10}" text-anchor="middle" fill="rgba(245,237,224,0.5)" font-size="10">equal houses</text></svg>`;
   }
   function windowLabel(h){
     const fmt = (x) => { const hh = ((x%24)+24)%24; const ap = hh < 12 ? 'AM' : 'PM'; const h12 = hh % 12 === 0 ? 12 : hh % 12; return `${h12} ${ap}`; };
     return `${fmt(h)} – ${fmt(h+2)}`;
   }
-  async function risingByTime({dateStr, city}){
-    // For unknown birth times: possible rising signs in 2-hour windows across the birth date.
-    if(!dateStr) throw new Error('Please enter a birth date.');
+  // Fail closed. Rising, Midheaven, and houses need a real place and its
+  // time zone; a failed lookup must never quietly become the middle of
+  // the ocean, and an entered birth time must never be swapped for noon.
+  async function resolvePlace(city){
+    if(!city || !city.trim()) return { location:null, iana:null };
     const location = await geocodeCity(city);
-    const lat = location?.lat ?? 0;
-    const lon = location?.lon ?? 0;
-    const iana = (lat || lon) ? await timezoneNameFor(lat, lon) : viewerTimezone();
+    if(!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lon))
+      throw new Error('That birth place could not be found, so no chart was cast. Check the spelling, add the state or country, and try again.');
+    const iana = await timezoneNameFor(location.lat, location.lon);
+    if(!iana)
+      throw new Error('The time zone for that birth place could not be found, so no chart was cast rather than guess at your birth time. Please try again in a little while.');
+    return { location, iana };
+  }
+  async function risingByTime({dateStr, city}){
+    // For unknown birth times: the Rising sign at the middle of each
+    // two-hour window across the birth date. The sign can change inside
+    // a window, and the page says so. No place, no windows.
+    if(!dateStr) throw new Error('Please enter a birth date.');
+    const { location, iana } = await resolvePlace(city);
+    if(!location) return { location:null, iana:null, rows:[] };
     const rows = [];
     for(let h=0; h<24; h+=2){
       const mid = `${String(h+1).padStart(2,'0')}:00`;
-      let utc;
-      if(iana){ utc = zonedLocalToUTC(dateStr, mid, iana); }
-      else { utc = new Date(Date.UTC(+dateStr.slice(0,4), +dateStr.slice(5,7)-1, +dateStr.slice(8,10), h+1, 0, 0)); }
-      const sign = signOf(ascendant(utc, lat, lon));
+      const sign = signOf(ascendant(zonedLocalToUTC(dateStr, mid, iana), location.lat, location.lon));
       rows.push({ window: windowLabel(h), sign: sign.name, symbol: sign.symbol });
     }
     return { location, iana, rows };
   }
   async function generateChart({dateStr,timeStr,city}){
     if(!dateStr) throw new Error('Please enter a birth date.');
-    const location = await geocodeCity(city);
-    const lat = location?.lat ?? 0;
-    const lon = location?.lon ?? 0;
-    const iana = (lat || lon) ? await timezoneNameFor(lat, lon) : viewerTimezone();
     const hasTime = Boolean(timeStr && timeStr.trim());
+    if(hasTime && !(city && city.trim()))
+      throw new Error('Please enter a birth city as well. Rising, Midheaven, and houses depend on the place, so they are not guessed without one.');
+    const { location, iana } = await resolvePlace(city);
+    // With a time: that time, in that place, or the errors above. Without
+    // one: noon where you were born (noon Greenwich Mean Time if no place
+    // was given), labelled as a stand-in, with no Rising or houses.
     const birthUTC = iana
       ? zonedLocalToUTC(dateStr, hasTime ? timeStr : '12:00', iana)
       : new Date(Date.UTC(+dateStr.slice(0,4), +dateStr.slice(5,7)-1, +dateStr.slice(8,10), 12, 0, 0));
     const natal = getPlanetSet(birthUTC);
     const transits = getPlanetSet(new Date());
     const aspects = transitAspects(natal, transits);
-    const ascLon = hasTime ? ascendant(birthUTC, lat, lon) : null;
-    const mcLon = hasTime ? mc(birthUTC, lon) : null;
+    const ascLon = hasTime ? ascendant(birthUTC, location.lat, location.lon) : null;
+    const mcLon = hasTime ? mc(birthUTC, location.lon) : null;
     return {
       location,
       iana,
@@ -335,7 +420,7 @@
       aspects,
       ascLon,
       mcLon,
-      wheelSvg: hasTime ? wheelSvg(natal, transits, ascLon) : null,
+      wheelSvg: hasTime ? wheelSvg(natal, transits, ascLon, mcLon) : null,
       interpretation: hasTime ? buildInterpretation(natal, ascLon) : null,
       today: todayEnergy(transits),
       transitSummary: aspectSummary(natal, transits)
@@ -373,6 +458,14 @@
     year = Math.trunc(year);
     if(__seasonCache[year]) return __seasonCache[year];
     let out;
+    if(year >= 1900 && year <= 2100 && AE && AE.Seasons){
+      try {
+        const s = AE.Seasons(year);
+        out = { marchEquinox: s.mar_equinox.date, juneSolstice: s.jun_solstice.date, septemberEquinox: s.sep_equinox.date, decemberSolstice: s.dec_solstice.date, computed: true };
+        __seasonCache[year] = out;
+        return out;
+      } catch(e){ /* fall through to the bisection */ }
+    }
     if(year >= 1900 && year <= 2100){
       out = {
         marchEquinox: solarCrossing(year, 0, 2, 20),
@@ -388,6 +481,17 @@
     __seasonCache[year] = out;
     return out;
   }
+  // The Sun sign for an actual birth date, from the Sun's real place at
+  // midday on that date in that year — not a fixed calendar table, so
+  // cusp birthdays come out the way a chart would cast them. Without a
+  // birth time the changeover hour can still matter within about a day
+  // of a sign change, and the horoscope copy says so.
+  function zodiacFromBirthdate(dateStr){
+    const [y,m,d] = String(dateStr || '').split('-').map(Number);
+    if(!y || !m || !d) return zodiacFromDate(String(dateStr || '').slice(5));
+    const sun = getPlanetSet(new Date(Date.UTC(y, m-1, d, 12, 0, 0))).find(p => p.name === 'Sun');
+    return sun.sign;
+  }
   function zodiacFromDate(mmdd){
     const [m,d] = mmdd.split('-').map(Number);
     const ranges = [
@@ -395,5 +499,5 @@
     ];
     return ranges.find(([,s,e]) => (m>s[0] || (m===s[0] && d>=s[1])) && (m<e[0] || (m===e[0] && d<=e[1])))[0];
   }
-  window.AstrologyEngine = { generateChart, risingByTime, zodiacFromDate, moonPhase, signOf, PLANETS, SIGNS, todayEnergy, getPlanetSet, transitAspects, angularSeparation, julianDay, apparentSolarLongitude, seasonInstants };
+  window.AstrologyEngine = { generateChart, risingByTime, zodiacFromDate, zodiacFromBirthdate, moonPhase, signOf, PLANETS, SIGNS, todayEnergy, getPlanetSet, transitAspects, angularSeparation, julianDay, apparentSolarLongitude, seasonInstants, wheelSvg, dstNoteFor };
 })();

@@ -52,7 +52,7 @@
   function dailyIndex(kind, count, date = new Date()){
     const key = `the-decan-ledger:${kind}:${localDateKey(date)}`;
     return { index: fnv1a(key) % count, key, method:
-      `Chosen from today\u2019s date alone, so the same date gives everyone the same ${kind === 'rune' ? 'rune' : 'card'} \u2014 the same for everyone, no account, no tracking, upright by design.` };
+      `Chosen from today\u2019s date alone, so the same date gives everyone the same ${kind === 'rune' ? 'rune' : 'card'} \u2014 the same for everyone, no account, nothing personal, upright by design.` };
   }
 
   // --- Numerology (local, original notes) -------------------------------------
@@ -108,18 +108,18 @@
     ['Fehu','\u16a0','f','cattle, wealth','Resources that move: money, energy, and what you can actually use. Wealth here is meant to circulate, not sit.','Resources leaking or clutched too tightly. Check what is draining before earning more.','Freyr'],
     ['Uruz','\u16a2','u','aurochs','Raw strength and health, the untamed push of life. Good for effort; respect its force.','Strength misdirected or run down. Rest is part of the work, not a failure of it.','Freyr'],
     ['Thurisaz','\u16a6','th','thorn, giant','A thorn and a defence. Something sharp needs handling with care, or a boundary needs teeth.','A boundary turned inward, or a fight picked at the wrong moment. Pause before reacting.','Freyr'],
-    ['Ansuz','\u16a8','a','a god, Odin','Speech, breath, and the message that matters. Say the true thing plainly and listen for the reply.','Words tangled or withheld. A misunderstanding is more likely than malice; check before concluding.','Freyr'],
+    ['Ansuz','\u16a8','a','a god (the Odin link is later)','Speech, breath, and the message that matters. Say the true thing plainly and listen for the reply.','Words tangled or withheld. A misunderstanding is more likely than malice; check before concluding.','Freyr'],
     ['Raidho','\u16b1','r','riding, journey','The road and the rhythm of travel. Movement goes better in the right order than at the right speed.','Delays, detours, or a route that no longer fits. Re-plan rather than push.','Freyr'],
-    ['Kenaz','\u16b2','k','torch','A torch: skill, craft, and light you make yourself. Knowledge earned by doing.','The light is low: burnout, or a skill neglected. Tend the flame before showing it off.','Freyr'],
+    ['Kenaz','\u16b2','k','torch or ulcer (uncertain)','Usually read as a torch: skill, craft, and light you make yourself. Even the name is argued over. Knowledge earned by doing.','The light is low: burnout, or a skill neglected. Tend the flame before showing it off.','Freyr'],
     ['Gebo','\u16b7','g','gift','A gift and the bond it makes. Exchange, partnership, and generosity with both eyes open.',null,'Freyr'],
     ['Wunjo','\u16b9','w','joy','Joy and belonging, the clan at ease. Things in their right relation feel like this.','Joy postponed or harmony faked. Name what is off; forced cheer fixes nothing.','Freyr'],
     ['Hagalaz','\u16ba','h','hail','Hail: the disruption nobody ordered. It damages, and it also clears and waters. Weather it.',null,'Hagal'],
     ['Nauthiz','\u16be','n','need','Need and constraint. Friction that teaches exactly what is necessary and what is not.',null,'Hagal'],
     ['Isa','\u16c1','i','ice','Ice: stillness, a pause, a held breath. Some things are preserved by not moving yet.',null,'Hagal'],
     ['Jera','\u16c3','j','year, harvest','The year turning and the harvest it brings. What was planted, in its own time.',null,'Hagal'],
-    ['Eihwaz','\u16c7','ei','yew','The yew: endurance, and the axis between above and below. Bend, do not snap.',null,'Hagal'],
+    ['Eihwaz','\u16c7','ei (the sound is uncertain)','yew','The yew: endurance, and the axis between above and below. Bend, do not snap.',null,'Hagal'],
     ['Perthro','\u16c8','p','dice cup (uncertain)','The dice cup: chance, mystery, and what is not yet revealed. Even its name is debated, which suits it.','A secret kept too long, or a gamble taken blind. Get one more fact.','Hagal'],
-    ['Algiz','\u16c9','z','elk, protection','Raised hands or antlers: protection, instinct, and a clear sense of what is coming.','Guard down or instinct ignored. The warning you noticed counts.','Hagal'],
+    ['Algiz','\u16c9','z','elk or protection (both are proposals)','Raised hands or antlers: protection, instinct, and a clear sense of what is coming.','Guard down or instinct ignored. The warning you noticed counts.','Hagal'],
     ['Sowilo','\u16ca','s','sun','The sun: clarity, vitality, and a clean yes. Let the light show the whole picture.',null,'Hagal'],
     ['Tiwaz','\u16cf','t','Tyr','Tyr\u2019s rune: honour, fairness, and the cost of doing it properly. A straight line, kept.','A compromise that costs more than it saves, or zeal without fairness.','Tyr'],
     ['Berkano','\u16d2','b','birch','The birch: growth, renewal, and quiet beginnings that need shelter before display.','Growth stalled or a beginning exposed too soon. Protect it a while longer.','Tyr'],
@@ -164,9 +164,9 @@
     /\b(overdose|overdosing)\s+(on\s+purpose|myself|tonight|today)\b/i
   ];
   const ABUSE_PATTERNS = [
-    /\b(my|the)\s+(husband|wife|partner|boyfriend|girlfriend|ex|father|mother|dad|mom|parent|roommate|boss|family)\b[^.]{0,60}\b(hits?|hitting|hurts?|hurting|abus\w+|beats?|beating|chok\w+|threaten\w+|controls?|stalk\w+|rap\w+|assault\w+|scares?\s+me|won'?t\s+let\s+me)\b/i,
-    /\b(i\s+am|i'?m|being|been|getting|was)\s+(abused|hit|beaten|stalked|raped|assaulted|molested|threatened)\b/i,
-    /\b(domestic\s+violence|sexual\s+assault|sexual\s+abuse|forced\s+(me\s+)?(to\s+have\s+)?sex|raped\s+me|assaulted\s+me|abusing\s+me|hits\s+me|hit\s+me|hurts\s+me\s+at\s+home|afraid\s+of\s+my\s+(husband|wife|partner|ex|boyfriend|girlfriend)|not\s+safe\s+at\s+home|unsafe\s+at\s+home)\b/i
+    /\b(my|the)\s+(husband|wife|partner|boyfriend|girlfriend|ex|father|mother|dad|mom|parent|roommate|boss|family)\b[^.]{0,60}\b(hits?|hitting|hurts?|hurting|abus\w+|beats?|beating|chok\w+|strangl\w+|suffocat\w+|threaten\w+|controls?|stalk\w+|rap\w+|assault\w+|scares?\s+me|won'?t\s+let\s+me)\b/i,
+    /\b(i\s+am|i'?m|being|been|getting|was)\s+(abused|hit|beaten|choked|strangled|suffocated|stalked|raped|assaulted|molested|threatened)\b/i,
+    /\b(domestic\s+violence|sexual\s+assault|sexual\s+abuse|forced\s+(me\s+)?(to\s+have\s+)?sex|raped\s+me|assaulted\s+me|abusing\s+me|hits\s+me|hit\s+me|strangled\s+me|suffocated\s+me|choked\s+me|hurts\s+me\s+at\s+home|afraid\s+of\s+my\s+(husband|wife|partner|ex|boyfriend|girlfriend)|not\s+safe\s+at\s+home|unsafe\s+at\s+home)\b/i
   ];
   function negatedBefore(text, index){
     const before = text.slice(Math.max(0, index - 42), index).toLowerCase();
@@ -365,17 +365,17 @@
     ['Shadow / base card','The card under the deck. Read as what sits beneath the question.'],
     ['Clarifier','One extra card drawn to look closer at a single position. A lens, not a second verdict.'],
     ['Significator','A card chosen to stand for a person in a reading. Optional, and traditions differ.'],
-    ['Elemental dignities','Whether touching cards\u2019 elements strengthen or weaken each other: Fire with Air helps, Fire with Water fights, and so on. This site shows its table.'],
+    ['Elemental dignities','Whether the elements of positions linked in the spread\u2019s design strengthen or weaken each other: Fire with Air helps, Fire with Water fights, and so on. This site shows its table.'],
     ['Quintessence','A summary card found by adding the spread\u2019s numbers and reducing. Conventions differ; this site lets you pick and shows the sum.'],
     ['Decan','A 10-degree slice of the zodiac, 36 in all. In the Golden Dawn system each numbered card 2\u201310 holds one decan, which is where this site gets its name.'],
     ['Correspondence','A traditional link between a card and a sign, planet, element, or decan. A convention, not a fact of nature.'],
-    ['Transit','Where a planet is now, compared with where it was at your birth.'],
+    ['Transit','Where a planet is in the sky now. A transit aspect compares that current place with a planet or angle in your birth chart.'],
     ['Natal chart','The sky at the moment and place of birth. Time matters most for the Rising sign and houses.'],
     ['Orb','How far an aspect is from exact, in degrees. Smaller orb, closer contact.'],
     ['Aspect','A measured angle between planets: conjunction, sextile, square, trine, opposition.'],
-    ['Aett','One of the three families of eight Elder Futhark runes: Freyr\u2019s, Hagal\u2019s, and Tyr\u2019s.'],
+    ['Aett','One of the three families of eight Elder Futhark runes. The family names used here (Freyr\u2019s, Hagal\u2019s, Tyr\u2019s) are later labels, not names the runes were carved with.'],
     ['Universal day','A numerology tradition: the date\u2019s digits reduced to 1\u20139. A lens for the day, not a measurement.'],
-    ['Intention','The question or situation you hold while drawing. Clearer in, clearer out \u2014 and yours stays private here.']
+    ['Intention','The question or situation you hold while drawing. Clearer in, clearer out \u2014 and in the reader your question is sent to the AI company when AI is tried, so leave out anything you would not send.']
   ].map(([term, definition]) => ({ term, definition }));
   const LEARNING_PATH = [
     ['One card, honestly','Draw a daily card for a few days. Write what you notice before reading the meaning. That order is the whole skill in miniature.'],
@@ -429,7 +429,7 @@
           if(diff(lo) < 0 && diff(hi) > 0){
             for(let i = 0; i < 50; i++){ const mid = (lo+hi)/2; if(diff(mid) < 0) lo = mid; else hi = mid; }
             date = new Date((lo+hi)/2);
-            method = 'Worked out on this device from the Sun and Moon longitudes in the site ephemeris; expect it within roughly an hour, not observatory grade.';
+            method = 'Worked out on this device from the Sun and Moon longitudes in the site ephemeris; checked within a few minutes of published 2026 moments; allow about half an hour, not observatory grade.';
           }
         }
         if(date >= start && out.length < months*2)

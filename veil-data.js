@@ -9,11 +9,17 @@
 //  - Numbered cards 2–10: the 36 decans with Chaldean rulers, starting
 //    2 of Wands = Mars in Aries I and running in zodiac order.
 //  - Courts: King/Queen/Knight hold 30° spans that start 20° into one
-//    sign and end 20° into the next (RWS names mapped to the Golden Dawn
-//    Knight/Queen/Prince). Pages and Aces hold a whole elemental quadrant
-//    (three signs) — too broad for contact claims, so the contact map
-//    shows them for reference and never sends them to AI as contacts.
-//  - Dignity elements for planetary Majors follow the common tarot table:
+//    sign and end 20° into the next, matched to the card's own name and
+//    picture, following Book T: the mounted court Book T calls Knight
+//    takes the Knight's span, and the enthroned King takes the King's.
+//    Tables that map by Golden Dawn office and rank (Knight/Queen/
+//    Prince) swap the King and Knight spans; the Queens are the same
+//    either way. That choice is disclosed wherever courts are explained.
+//    Pages and Aces are given the three
+//    signs of their element here — this site's broad reference grouping,
+//    not Book T — too broad for contact claims, so the contact map shows
+//    them for reference and never sends them to AI as contacts.
+//  - Dignity elements for planetary Majors are this site's working table:
 //    Magician Air, High Priestess Water, Empress Earth, Wheel Fire,
 //    Tower Fire, Sun Fire, World Earth.
 // Long descriptions below are original plain-language descriptions of the
@@ -73,18 +79,18 @@
   // Virgo 150, Libra 180, Scorpio 210, Sagittarius 240, Capricorn 270,
   // Aquarius 300, Pisces 330.
   const COURT_SPANS = {
-    'King of Wands':[230,260],       // 20° Scorpio – 20° Sagittarius
+    'King of Wands':[110,140],       // 20° Cancer – 20° Leo
     'Queen of Wands':[350,20],       // 20° Pisces – 20° Aries
-    'Knight of Wands':[110,140],     // 20° Cancer – 20° Leo
-    'King of Cups':[320,350],        // 20° Aquarius – 20° Pisces
+    'Knight of Wands':[230,260],     // 20° Scorpio – 20° Sagittarius
+    'King of Cups':[200,230],        // 20° Libra – 20° Scorpio
     'Queen of Cups':[80,110],        // 20° Gemini – 20° Cancer
-    'Knight of Cups':[200,230],      // 20° Libra – 20° Scorpio
-    'King of Swords':[50,80],        // 20° Taurus – 20° Gemini
+    'Knight of Cups':[320,350],      // 20° Aquarius – 20° Pisces
+    'King of Swords':[290,320],      // 20° Capricorn – 20° Aquarius
     'Queen of Swords':[170,200],     // 20° Virgo – 20° Libra
-    'Knight of Swords':[290,320],    // 20° Capricorn – 20° Aquarius
-    'King of Pentacles':[140,170],   // 20° Leo – 20° Virgo
+    'Knight of Swords':[50,80],     // 20° Taurus – 20° Gemini
+    'King of Pentacles':[20,50],     // 20° Aries – 20° Taurus
     'Queen of Pentacles':[260,290],  // 20° Sagittarius – 20° Capricorn
-    'Knight of Pentacles':[20,50]    // 20° Aries – 20° Taurus
+    'Knight of Pentacles':[140,170],  // 20° Leo – 20° Virgo
   };
   // Pages and Aces: the three signs of their element (a quadrant, broad).
   const QUADRANTS = {
@@ -94,7 +100,7 @@
 
   const LONG_DESCRIPTIONS = {
     'The Fool':'A young traveller in bright clothes steps toward the edge of a cliff, face turned up to the sun, a small bag on a stick over one shoulder and a white dog at their heels. Read as beginnings, trust, and a leap taken before all the facts are in; reversed, the leap is careless or the timing is off.',
-    'The Magician':'A figure stands at a table holding a wand, cup, sword, and pentacle, one hand raised to the sky and the other pointing at the ground, flowers overhead and an infinity sign above their head. Read as skill, focus, and turning an idea into something real; reversed, scattered effort or sleight of hand.',
+    'The Magician':'A figure stands at a table that holds a wand, cup, sword, and pentacle, one hand raised to the sky holding a wand and the other pointing at the ground, flowers overhead and an infinity sign above their head. Read as skill, focus, and turning an idea into something real; reversed, scattered effort or sleight of hand.',
     'The High Priestess':'A seated woman in blue robes holds a partly hidden scroll between a black pillar and a white one, a veil of pomegranates behind her and a crescent moon at her feet. Read as intuition, patience, and knowledge not yet spoken; reversed, ignoring your own inner signal or secrets surfacing badly.',
     'The Empress':'A crowned woman sits on cushions in a wheat field, trees and a waterfall behind her, a heart-shaped shield at her side. Read as growth, comfort, creativity, and care that feeds things; reversed, smothering, neglect of yourself, or a creative block.',
     'The Emperor':'An older bearded man in armour sits on a stone throne carved with ram heads, holding an orb and sceptre, bare mountains behind him. Read as structure, authority, and steady rules; reversed, rigidity, control for its own sake, or a missing backbone.',
@@ -103,12 +109,12 @@
     'The Chariot':'An armoured driver stands in a stone chariot under a starry canopy, pulled by a black sphinx and a white one facing different ways. Read as willpower, direction, and winning by holding the reins; reversed, losing control or charging in the wrong direction.',
     'Strength':'A woman in white gently holds a lion\u2019s jaws, flowers in her hair and an infinity sign above her head. Read as quiet courage, patience, and influence without force; reversed, self-doubt or raw reactions running the show.',
     'The Hermit':'An old cloaked figure stands alone on a snowy peak, holding a lantern with a star inside it and leaning on a staff. Read as solitude, study, and looking for your own answer; reversed, isolation that has gone on too long or refusing help.',
-    'Wheel of Fortune':'A great wheel turns in the clouds with letters and symbols on it, a sphinx on top, a serpent going down one side, and four winged creatures reading in the corners. Read as cycles, luck, and a turn you did not schedule; reversed, a run of bad timing or resisting the turn.',
+    'Wheel of Fortune':'A great wheel turns in the clouds with letters and symbols on it, a sphinx on top, a serpent going down one side, a jackal-headed figure rising on the other, and four winged creatures reading in the corners. Read as cycles, luck, and a turn you did not schedule; reversed, a run of bad timing or resisting the turn.',
     'Justice':'A crowned figure sits between pillars holding an upright sword in one hand and balanced scales in the other. Read as fairness, cause and effect, and decisions made on the record; reversed, bias, an unfair outcome, or avoiding accountability.',
     'The Hanged Man':'A man hangs upside down by one foot from a wooden frame, the other leg crossed behind it, hands behind his back and a halo around his calm head. Read as a pause, surrender, and seeing things from the other side; reversed, stalling or a sacrifice that buys nothing.',
-    'Death':'A skeleton in black armour rides a white horse past a fallen king, a bishop, and a child, carrying a black banner with a white flower while the sun rises between two towers. Read as an ending that clears ground, not usually a literal death; reversed, clinging to what is already over.',
+    'Death':'A skeleton in black armour rides a white horse past a fallen king, a bishop, a young woman, and a child, carrying a black banner with a white flower while the sun rises between two towers. Read as an ending that clears ground, not usually a literal death; reversed, clinging to what is already over.',
     'Temperance':'A winged angel stands with one foot in a pool and one on land, pouring water back and forth between two cups, irises at the bank and a path to distant mountains. Read as blending, moderation, and steady repair; reversed, excess or ingredients that will not mix yet.',
-    'The Devil':'A horned, bat-winged figure looms over a man and a woman with small horns, loose chains around their necks that they could lift off. Read as attachment, habit, and a bargain that costs more than it gives; reversed, loosening the chain or seeing the trap clearly.',
+    'The Devil':'A horned, bat-winged figure looms over a man and a woman with small horns, chains around their necks that look loose enough to lift off — a common reading of the picture, not something the picture proves. Read as attachment, habit, and a bargain that costs more than it gives; reversed, loosening the chain or seeing the trap clearly.',
     'The Tower':'Lightning strikes a tall stone tower on a rock, its crown blown off, flames in the windows, and two people falling headfirst. Read as a sudden break in something built on a bad assumption; reversed, a delayed collapse or quietly rebuilding after one.',
     'The Star':'A naked woman kneels by a pool under one large star and seven smaller ones, pouring water onto the land and into the pool, a bird in a tree behind her. Read as hope, calm after trouble, and honest renewal; reversed, discouragement or hope that needs protecting.',
     'The Moon':'A full moon with a face hangs over two towers, a dog and a wolf howling below, and a crayfish climbing out of a pool onto a winding path. Read as uncertainty, dreams, and things not yet clear; reversed, confusion lifting or anxiety that was bigger than the facts.',
@@ -149,7 +155,7 @@
     'Four of Swords':'A knight lies still on a tomb in a church, hands folded, one sword beneath him and three hanging on the wall. Read as rest, recovery, and a deliberate pause; reversed, restlessness or getting back up too soon.',
     'Five of Swords':'A smirking person gathers swords while two defeated figures walk away under a torn, windy sky. Read as a hollow win and conflict that costs goodwill; reversed, making amends or refusing a pointless fight.',
     'Six of Swords':'A ferryman poles a boat carrying a cloaked adult, a child, and six upright swords from rough water toward calm. Read as a quiet transition away from trouble; reversed, a delayed departure or baggage carried along.',
-    'Seven of Swords':'A person tiptoes away from a camp carrying five swords, glancing back at the two left planted in the ground. Read as strategy, secrecy, or getting away with something; reversed, being found out or coming clean.',
+    'Seven of Swords':'A person tiptoes away from a camp carrying five swords, glancing back at the two left planted in the ground. Read as deception, avoidance, secrecy, or getting away with something — strategy at its kindest; reversed, being found out or coming clean.',
     'Eight of Swords':'A blindfolded, loosely bound woman stands among eight planted swords on wet ground, a castle behind her. Read as feeling trapped by your own assumptions; reversed, seeing the way out and loosening the ropes.',
     'Nine of Swords':'A person sits up in bed at night with their face in their hands, nine swords hanging on the dark wall above. Read as anxiety, guilt, and 3 a.m. thinking; reversed, the worry easing or finally being spoken aloud.',
     'Ten of Swords':'A person lies face down on a shore with ten swords in their back, a red cloth over them and sunrise on the horizon. Read as a painful ending that is at least finished; reversed, recovery beginning or refusing to accept it is over.',
@@ -159,7 +165,7 @@
     'King of Swords':'A stern crowned man sits facing forward holding an upright sword, butterflies and crescent moons carved on his throne. Read as logic, fairness, and intellectual authority; reversed, manipulation or rules without mercy.',
     'Ace of Pentacles':'A hand from a cloud holds a large gold coin over a garden with a flowered archway and a path to mountains. Read as a concrete opportunity, money, or a healthy start; reversed, a missed chance or a shaky financial beginning.',
     'Two of Pentacles':'A person dances while juggling two coins looped in an infinity ribbon, tall waves and ships behind them. Read as balancing priorities and staying flexible; reversed, dropped balls or money stretched too thin.',
-    'Three of Pentacles':'A stonemason at work in a cathedral talks with two people holding plans, three coins set into the arch above. Read as teamwork, craft, and being paid for skill; reversed, poor collaboration or work that goes unrecognised.',
+    'Three of Pentacles':'A stonemason at work in a cathedral talks with two people, one of them holding the plans, three coins set into the arch above. Read as teamwork, craft, and being paid for skill; reversed, poor collaboration or work that goes unrecognised.',
     'Four of Pentacles':'A crowned person sits outside a city clutching a coin to their chest, one on their head and two under their feet. Read as saving, control, and holding on tight; reversed, loosening the grip or fear of loss running things.',
     'Five of Pentacles':'Two poor, injured people trudge through snow past a lit church window with five coins in the stained glass. Read as hardship, feeling left out in the cold, and help nearby but unasked; reversed, recovery and finding the open door.',
     'Six of Pentacles':'A well-dressed person holds balanced scales and drops coins into a beggar\u2019s hands, another beggar waiting. Read as generosity, fair exchange, and help given or received; reversed, strings attached or an uneven bargain.',

@@ -56,13 +56,34 @@
       }
     }, 200);
   }
+  // A linked reading is a whole reading nested inside another, journal
+  // and all, so scrubbing only the top level left journal notes readable
+  // in saved relationship readings. Scrub every nested copy too.
+  function scrubJournal(reading){
+    if(!reading || typeof reading !== 'object') return reading;
+    const { interpretation, journal, ...rest } = reading;
+    const out = { ...rest, journal:null };
+    if(out.relationshipContext) out.relationshipContext = {
+      first: scrubJournal(out.relationshipContext.first),
+      second: scrubJournal(out.relationshipContext.second) };
+    return out;
+  }
   globalThis.LedgerVault = {
     hasJournalId: id => Boolean(id && vault.record?.ids?.includes(id)),
+    scrubJournal,
     prepareReadings(list){
       if(!vault.record) return list.map(({interpretation, ...r}) => r);
       if(vault.unlocked) scheduleVaultSave(list);
-      // Locked: never touch the vault, and never write journal plain text.
-      return list.map(({interpretation, journal, ...r}) => ({ ...r, journal:null }));
+      // Locked or unlocked, saved readings never carry journal plain text
+      // while the lock exists — top level or nested in a linked reading.
+      return list.map(scrubJournal);
+    },
+    // Clearing saved readings clears the locked journal with them, or the
+    // notes would outlive the readings they belonged to.
+    clearAll(){
+      vault.record = null; vault.key = null; vault.salt = null; vault.unlocked = false;
+      clearTimeout(vault.timer); clearTimeout(vault.saveTimer);
+      localStorage.removeItem(VAULT_KEY);
     }
   };
   function armAutoLock(){
@@ -96,7 +117,9 @@
     if(!vault.record) return;
     vault.key = null; vault.salt = null; vault.unlocked = false;
     clearTimeout(vault.timer); clearTimeout(vault.saveTimer);
-    for(const r of APP.readings) r.journal = null;
+    for(const r of APP.readings){ r.journal = null;
+      if(r.relationshipContext) for(const k of ['first','second'])
+        if(r.relationshipContext[k]) r.relationshipContext[k].journal = null; }
     refreshJournalSurfaces();
   }
   function disableVault(){
@@ -136,10 +159,10 @@
         <li><strong>Crisis Text Line (US)</strong> — text <strong>HOME</strong> to <a href="sms:741741?&amp;body=HOME">741741</a> (HOLA for Spanish), 24/7. <a href="https://www.crisistextline.org/about-us/faq/" target="_blank" rel="noopener">crisistextline.org</a></li>
         <li><strong>National Domestic Violence Hotline (US)</strong> — call <a href="tel:+18007997233">1-800-799-7233</a>, text <strong>START</strong> to 88788, or chat at <a href="https://www.thehotline.org/get-help/" target="_blank" rel="noopener">thehotline.org</a>. Internet use can be monitored; the quick-exit button below leaves this site at once.</li>
         <li><strong>RAINN National Sexual Assault Hotline (US)</strong> — call <a href="tel:+18006564673">800-656-4673</a>, text <strong>HOPE</strong> to 64673, or chat at <a href="https://rainn.org/hotline" target="_blank" rel="noopener">rainn.org/hotline</a>. Free, confidential, 24/7, English and Spanish.</li>
-        <li><strong>Outside the US</strong> — <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a> lists free, confidential helplines by country and topic. It is a directory, not a crisis service; in immediate danger call your local emergency number.</li>
+        <li><strong>Outside the US</strong> — <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a> is a directory of helplines by country and topic. Check each listing before relying on it — what a helpline costs, when it answers, and how private it is vary. It is a directory, not a crisis service; in immediate danger call your local emergency number.</li>
       </ul>
       <div class="result-actions"><button type="button" class="ghost-btn quick-exit" data-quick-exit>Quick exit</button></div>
-      <p class="meta-copy">Checked against the official pages on December 17, 2026. Services change; each organisation's own site is the authority. This site does not track who reads this page.</p>
+      <p class="meta-copy">Checked against the official pages on December 17, 2026. Services change; each organisation's own site is the authority. This page is not in the site’s tallies and is not put in the address bar or remembered as where you left off, but your browser’s own history and the company that puts this site online still see that a page was asked for.</p>
     </div>`;
   }
   function bindQuickExit(root){
@@ -309,7 +332,7 @@
         <p id="personalOut" aria-live="polite"></p>
       </div></details>
       <details class="grimoire-details"><summary>Moon and Wheel calendar file</summary><div class="tool-body">
-        <p>New and full Moons for twelve months, plus the eight festivals, as one calendar file you can add to your calendar. Moon times are worked out from this site's Sun and Moon longitudes (within roughly an hour, not observatory grade); equinoxes and solstices to roughly ten minutes; fixed festivals keep their common dates. Each event says how its time was worked out.</p>
+        <p>New and full Moons for twelve months, plus the eight festivals, as one calendar file you can add to your calendar. Moon times are worked out from this site's Sun and Moon longitudes (within a few minutes of published 2026 moments when checked; allow about half an hour, not observatory grade); equinoxes and solstices to roughly ten minutes; fixed festivals keep their common dates. Each event says how its time was worked out.</p>
         <div class="result-actions"><button type="button" class="ghost-btn" id="calendarBtn">Download calendar file</button></div>
       </div></details>
       <p class="meta-copy center">No account. Your journal stays on this device. The whole reading is free.</p>`;
@@ -445,19 +468,26 @@
   const tone = () => L.TONES.includes(localStorage.getItem('ledger.tone')) ? localStorage.getItem('ledger.tone') : 'plain';
   let allowance = null, allowanceState = 'unknown';
   function allowanceText(){
+    if(window.VeilFeatures?.aiEnabled && !window.VeilFeatures.aiEnabled())
+      return 'AI is switched off in your Settings, so readings are made on this device only and nothing is sent for a reading. The full local reading is always free.';
     if(typeof navigator !== 'undefined' && navigator.onLine === false)
-      return 'No connection: local readings, journal, and library all work. AI needs a connection.';
+      return 'No connection: readings made on this device, the journal, and what this browser has already saved still work. AI, place lookup, and card art you have not seen yet may need a connection.';
     if(allowanceState === 'ok' && allowance){
-      if(allowance.disabled) return 'AI is switched off right now. Local readings are complete and free.';
+      if(allowance.disabled) return 'AI is switched off right now, so readings are made on this device, free.';
+      if(allowance.globalCapped && !allowance.visitorCapped)
+        return 'The whole site has used its small daily AI budget ($0.25), even though you may have tries left. Readings are made on this device until the limits reset at midnight Greenwich Mean Time.';
       if(allowance.capped || allowance.remaining <= 0)
-        return `Today's free AI readings are used up (${allowance.used} of ${allowance.limit}). Local readings stay free and complete, and more AI readings come when the daily limit resets.`;
-      return `Free AI readings today: ${allowance.remaining} of ${allowance.limit} left. Local readings are unlimited.`;
+        return `Your 10 AI tries for today are used up (${allowance.used} of ${allowance.limit}). Readings are made on this device until the limits reset at midnight Greenwich Mean Time.`;
+      return `AI tries today: ${allowance.remaining} of ${allowance.limit} left, and the whole site shares a $0.25 daily budget. Both reset at midnight Greenwich Mean Time. Drawing, the fan, physical cards, and casting a chart each try AI on their own unless there is no connection or a limit is reached. You can switch AI off in Settings; then readings are made on this device only.`;
     }
     if(APP.lastAiError?.code === 'bot-check')
-      return 'AI asked for a check that a person is asking, and that check is not set up here yet. Local readings work as usual.';
-    return 'AI is optional and limited each day; how many are left shows here when AI answers. Local readings always work.';
+      return 'This site\u2019s own pace check slowed that down — too many tries too fast. Readings made on this device work as usual; pause a moment before AI is tried again.';
+    return 'AI is limited each day (10 tries per visitor and $0.25 for the whole site, resetting at midnight Greenwich Mean Time); how many are left shows here when the site answers. Drawing, the fan, physical cards, and casting a chart each try AI on their own. You can switch AI off in Settings; then readings are made on this device only.';
   }
   async function refreshAllowance(){
+    if(window.VeilFeatures?.aiEnabled && !window.VeilFeatures.aiEnabled()){
+      allowanceState = 'off'; const el0 = $('#aiAllowance'); if(el0) el0.textContent = allowanceText(); return;
+    }
     try {
       const res = await fetch('/api/ai-allowance', { headers:{ 'Accept':'application/json' } });
       if(!res.ok) throw new Error('no answer');
@@ -505,7 +535,7 @@
     el.innerHTML = `<div class="share-tools">
       <button type="button" class="ghost-btn" id="shareImageBtn">Download reading image</button>
       <label class="share-opt"><input type="checkbox" id="shareIncludeIntention"> Include my question (off by default)</label>
-      <p class="meta-copy">The image carries cards and positions only. Journal notes are never in it.</p>
+      <p class="meta-copy">The image carries the title, date, cards, and positions, and your question only if you tick the box. Journal notes are never in it.</p>
     </div>`;
     $('#shareImageBtn').addEventListener('click', () => {
       const r = APP.currentReading;
@@ -580,7 +610,7 @@
       <div id="runeResult" aria-live="polite"></div>
       <details class="grimoire-details"><summary>All 24 Elder Futhark runes</summary><div class="tool-body">
         <div class="rune-grid">${L.RUNES.map(r => runeCardHtml({ rune:r, reversed:false }, r.aett + "'s aett")).join('')}</div>
-        <p class="meta-copy">Literal names are the usual reconstructed glosses; Perthro's is genuinely uncertain. Meanings here are original and plain, not copied from a book.</p>
+        <p class="meta-copy">Literal names are reconstructed glosses and several are genuinely uncertain (Kenaz, Algiz, Perthro, and the sound of Eihwaz among them); the family names are later labels, and reading runes for divination this way is a modern practice, not a recovered ancient one. Meanings here are original and plain, not copied from a book.</p>
       </div></details>`;
     const draw = n => {
       const items = L.drawRunes(n, {
@@ -792,8 +822,9 @@
           .map(([v,l]) => `<option value="${v}" ${auto===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
       <h3 class="reading-notes-title">Connection</h3>
       <p id="offlineState" role="status">${navigator.onLine === false
-        ? 'No connection. Readings, runes, journal, library, and study still work; AI needs a connection.'
-        : 'Online. This site also works without a connection once you have visited it; only AI needs one.'}</p>
+        ? 'No connection. Readings made on this device, runes, journal, and what this browser has already saved still work. AI, place lookup, and card art or reference pages you have not seen yet may need a connection.'
+        : 'Online. Much of this site also works without a connection once you have visited it, but AI, place lookup, and card art or reference pages you have not seen yet may need one.'}</p>
+      <p class="meta-copy">AI, plainly: drawing cards, the fan, entering physical cards, and casting a chart each try AI (OpenAI) on their own when you are online — you do not press a separate AI button. You can switch AI off in Settings; then readings are made on this device only and nothing is sent for a reading. What is sent, the daily limits, and what never leaves this device are listed under How it works and Privacy.</p>
       <p class="meta-copy">Seasonal theme is at the top of the page. Reduced motion from your device is always respected.</p>`;
     window.VeilFeatures?.bindSettings();
     if(journalLocked()) bindUnlock('settings');
@@ -816,18 +847,19 @@
       <div class="reading-panel"><div class="reading-text">
       <p><strong>The short version:</strong> no account, no ads, no coins, no streaks, no fake psychics. Your journal stays on this device. The site works out the cards and technique itself; AI, when it is used at all, only writes the words from that result. Every rule below is the rule this site actually follows.</p></div></div>
       ${section('Randomness, exactly', `<p>Shuffles, draws, clarifiers, and runes use <strong>${L.randomnessSource() === 'crypto.getRandomValues' ? 'your browser’s strongest built-in source of chance' : 'your browser’s built-in source of chance'}</strong>, with the numbers checked so no card is favoured over another, and the full 78 shuffled so every order is equally likely. No card can come up twice in one reading. A drawn tarot card is reversed <strong>33 times in 100</strong>. The optional cut rotates the shuffled deck where you chose; it does not shuffle anything again. Today's card and rune are different by design: each is chosen from the date alone, so the same date gives everyone the same one, upright, explained where they appear.</p>`)}
-      ${section('The tarot math', `<p><strong>Elemental dignities</strong> only judge positions that touch on the board. Same element +2; Fire/Water and Air/Earth −2; in the Golden Dawn scheme Fire/Air and Water/Earth +1; the rest 0. A simpler opposites-only scheme is in the reading tools.</p>
-        <p><strong>Quintessence</strong> adds card numbers under conventions you pick (courts excluded, 11–14, or 1–4; Fool 0 or 22; digit reduction or subtracting 22s) and shows every step.</p>
-        <p><strong>Correspondences</strong> are Golden Dawn-style: Majors to sign, planet, or element; numbered cards 2–10 to the 36 decans with Chaldean rulers; courts to 30° spans; Aces and Pages to a broad quadrant that is shown for reference and never used for contact claims. Traditions differ, and this site names the one it uses.</p>
-        <p><strong>Timing</strong> shows several traditional methods side by side and says when they disagree. None of them is a promise or a date.</p>`)}
-      ${section('The astrology math', `<p>Planet longitudes come from a compact ephemeris worked out on this device. Equinoxes and solstices are found from the Sun's apparent longitude, accurate to roughly ten minutes. Moon age uses the mean synodic month (29.530588853 days) from a known new Moon; calendar new/full Moons are refined against the site's Sun and Moon longitudes and labelled within roughly an hour. This is honest hobby astronomy, not an observatory, and birth time matters most for Rising and houses. City lookup, when you cast a chart, is the one place a place name leaves the page, to OpenStreetMap, to find the place, and to a timezone lookup; birth date and time do not.</p>`)}
-      ${section('When AI is used, and what it gets', `<p>AI is optional, limited each day, and never the source of the cards. Asking for an AI reading sends the spread, positions, drawn cards, your question, the season and sky summary, your chosen tone and depth, and — only with the chart box above the draw ticked — Sun, Moon, Rising, transit aspects, and planets that actually fall in a drawn card's span. It never sends journal notes, deck notes, birth date, birth time, or city.</p>
-        <p>Free AI is limited to <strong>10 readings a day per visitor</strong> and the whole site stops asking AI after <strong>$0.25 a day</strong>, shown calmly where you draw. When a daily limit is reached, there is no connection, or AI is not answering, the complete local reading appears instead and says so. Question phrasing help, spread suggestions, the study tutor, the Mirror, runes, and numerology are simple rules and counting done on your device — no AI, and labelled that way. There are no AI psychics, companions, or invented readers here.</p>`)}
-      ${section('Privacy and what is saved', `<p><strong>Nothing is planted in your browser to follow you, and no outside company counts your visits here.</strong> The site keeps only its own plain totals: how often a room was viewed, a reading was started or finished (by spread name), or a local reading was used instead of AI (by reason) — with nothing that names you, no question, and no cards. The support and safety page is never counted at all. Fonts come from Google Fonts. There is no “prove you are a person” check on this site yet, so if AI ever asks for one, you simply get the local reading. Readings, journal, favorites, decks, spreads, settings, study boxes, tone, theme, and your 18+ answer are saved in this browser on this device, in a way that keeps older journals working after the site's rename. Clearing this site's saved information in your browser deletes them, so download a copy first.</p>
-        <p>The optional journal lock keeps journal notes locked with a passphrase only you know. It does not lock questions or cards, a locked journal cannot be searched or downloaded, and a forgotten passphrase is gone for good. Share links carry the cards and, if present, the reading text in the link itself — anyone with the link sees it. Share images exclude your question unless you tick the box, and never include journal notes. The companies that put this site online and provide the AI necessarily see that your device visited and what was sent to AI; no site can honestly promise otherwise.</p>`)}
+      ${section('The tarot math', `<p><strong>Elemental dignities</strong> only judge positions linked in the spread's design. The main scheme is a modern Golden Dawn-derived adaptation with this site's own scores: same element +2; Fire/Water and Air/Earth −2; Fire/Air and Water/Earth +1; Fire/Earth and Air/Water neutral at 0, which is the modern working, not a quotation. A simpler opposites-only scheme is in the reading tools.</p>
+        <p><strong>Quintessence</strong> adds card numbers under conventions you pick (courts excluded, 11–14, or 1–4; Majors counted or excluded; Fool 0 or 22; adding digits or subtracting 22s) and shows every step. Reversals are not subtracted, and there is no separate choice for a total of 22: adding digits turns 22 into 4, subtracting 22s turns it into 0, The Fool.</p>
+        <p><strong>Correspondences</strong> are Golden Dawn-style: Majors to sign, planet, or element; numbered cards 2–10 to the 36 decans with Chaldean rulers; courts to 30° spans matched to the card's own name and picture, following Book T (tables that map by Golden Dawn office and rank swap the King and Knight spans; the Queens are the same either way). Aces and Pages get the three signs of their element as this site's broad reference grouping, not Book T, shown for reference and never used for contact claims. The elements used for planetary Majors are this site's working table. Traditions differ, and this site names the one it uses.</p>
+        <p><strong>Timing</strong> shows several methods side by side and says when they disagree. The suit speeds and ranges, Pentacles as seasons included, are this site's convention; other readers differ. None of them is a promise or a date.</p>`)}
+      ${section('The astrology math', `<p>Planet longitudes come from a proper ephemeris worked out on this device (Astronomy Engine, built on the VSOP87 series), checked against published values to within about an arcminute for every body across 1900–2050. Equinox and solstice moments and calendar new and full Moons come from the same ephemeris and agree with published 2026 moments to within a few minutes; allow a few minutes rather than treating them as observatory times. The Moon's age in days is still counted on the average cycle and labelled approximate. A planet within a fraction of a degree of a sign or decan edge can still sit either side of it in truth. The wheel uses equal houses, the Midheaven is plotted where it actually falls, and without a birth time there is no Rising, Midheaven, or houses and the Moon is a noon Moon. If a birth place or its time zone cannot be found, no chart is cast rather than guess. Place lookup sends the place name you typed to Nominatim, the OpenStreetMap place finder, and the place it finds to timeapi.io for the time zone; your typed birth date and time are not sent to either.</p>`)}
+      ${section('When AI is used, and what it gets', `<p><strong>AI is tried on its own, not only when you ask.</strong> Drawing cards, the fan, entering physical cards, and casting a chart each try AI when you are online, as do the clarifier, follow-up, simpler, and deeper buttons. You can switch AI off in Settings: then readings are made on this device only and nothing is sent for a reading. The AI company is <strong>OpenAI</strong>, reached through this site. AI is never the source of the cards.</p>
+        <p>A card reading sends the spread and positions (a spread you built yourself goes as its title and position names), the drawn cards and base card, your question, the reading date, season and sky summary, tone and depth, a deck name and significator and deck interview cards if you use them, and any saved readings you linked, with their cards and questions. Only with the chart box above the draw ticked does it add Sun, Moon, Rising, transit aspects, and planets that actually fall in a drawn card's span, with their degrees. A chart reading sends the planetary signs and degrees, Rising and Midheaven when known, today's transits, and the aspects between them. Your typed birth date, birth time, and city are not sent to AI — but planet degrees, the Moon's especially, can narrow down the moment you were born, so treat a chart reading that way. Journal notes and deck notes are never sent.</p>
+        <p>Free AI is limited to <strong>10 tries a day per visitor</strong> — readings, charts, clarifiers, follow-ups, and text this site throws away for failing its checks all count — and the whole site stops after <strong>$0.25 a day</strong>. Both reset at <strong>midnight Greenwich Mean Time</strong>, and the line where you draw says which limit was reached. When a limit is reached, there is no connection, AI is not answering, or its text fails the site's checks, a reading made on this device appears instead and says so; those local notes never give a yes or no verdict. Question phrasing help, spread suggestions, the study tutor in Learn, the Mirror, runes, and numerology are simple rules and counting done on your device — no AI, and labelled that way. There are no AI psychics, companions, or invented readers here.</p>`)}
+      ${section('Privacy and what is saved', `<p><strong>Nothing is planted in your browser to follow you, and no outside company counts your visits here.</strong> The site keeps its own plain totals for about 90 days: how often a room was viewed, a reading was started or finished (by spread name), or a local reading was used instead of AI (by broad reason), with no question and no cards. To hold the daily limits it also keeps, for that day only, a scrambled marker for each visitor with counts and the recent times of tries, and scrambled markers that remember a reading already had its clarifier or follow-ups for about 30 days. A scrambled marker is not your name or address, but it is how the site recognises the same visitor that day, so this page says it exists. The support and safety page is not in the tallies at all and is not put in the address bar or remembered as where you left off — but your browser's own history and the company that puts this site online still see that a page was asked for, as with any site. Fonts come from Google Fonts. The pace check that slows down too many tries too fast is this site's own check, not the AI company's, and no “prove you are a person” widget is loaded now. Readings, journal, favorites, decks, spreads, settings, study boxes, tone, theme, and your 18-or-over answer are saved in this browser on this device. Clearing this site's saved information in your browser deletes them, so download a copy first.</p>
+        <p>The optional journal lock keeps journal notes locked with a passphrase only you know, including notes inside linked readings. It does not lock questions or cards, a locked journal cannot be searched, downloaded, or imported into, and a forgotten passphrase is gone for good. A share link carries the question, date, cards, and reading text in the link itself — anyone with the link sees them. A share image carries the title, date, cards, and positions, your question only if you tick the box, and never journal notes. Downloads are your grimoire, not everything this browser remembers; the download page lists what each file holds. Listen uses your browser's own voice, and some browsers make that voice with an online service, so the reading words may leave the device for speech. The companies that put this site online and provide the AI necessarily see that your device visited and what was sent to AI; no site can honestly promise otherwise.</p>`)}
       ${section('Uncertainty, plainly', `<p>Tarot, astrology, runes, and numerology are reflective traditions, not evidence. This site is careful with the parts that can be checked — shuffles, degrees, sums, dates — because the rest cannot be. A reading cannot diagnose, predict a person, settle a medical, legal, or financial question, or tell you what someone else thinks. The journal exists so your own record, over time, outranks anyone's certainty.</p>
         <p>Safety wording is human-written. A narrow check on your own device pauses self-harm questions and shows resources before abuse questions; ordinary grief is not blocked, the check can be wrong in both directions, and the footer link is always there.</p>`)}
-      ${section('Age, access, and support', `<p>18+ — you simply say so, and that answer is remembered on this device; support resources are reachable before you answer. Keyboard order follows position order, buttons are thumb-sized, reduced motion is respected, text-only readings are complete, and the pages are built to work on a narrow phone screen. Support links sit at the very bottom of the page, never inside a reading. There is no contact email published yet; rather than invent one, this page says so.</p>`)}
+      ${section('Age, access, and support', `<p>18 or over — in the reader you simply confirm it yourself, with no identity check, and that answer is remembered on this device; the plain reference pages do not ask; support resources are reachable before you answer. Keyboard order follows position order, buttons are thumb-sized, reduced motion is respected, the text-only view gives every position, card, orientation, picture description, and meaning in ordered text (the interpretation and tools stay in the reading above it), and the pages are built to work on a narrow phone screen. Support links sit at the very bottom of the page, never inside a reading. There is no contact email published yet; rather than invent one, this page says so.</p>`)}
       <div class="result-actions"><button type="button" class="ghost-btn" data-go="safety">Support and safety</button></div>`;
     bindGo(el);
   }

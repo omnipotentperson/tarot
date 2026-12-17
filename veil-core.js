@@ -98,7 +98,9 @@
     ...['Wands','Cups','Swords','Pentacles'].flatMap(s => RANKS.map(r => `${r} of ${s}`))];
 
   // --- Elemental dignities -------------------------------------------------
-  // golden-dawn: same element strengthens most; Fire+Air and Water+Earth
+  // golden-dawn (a modern Golden Dawn-derived adaptation, with this
+  // site's own scores; Fire-Earth and Air-Water neutral is the modern
+  // working, not a quotation): same element strengthens most; Fire+Air and Water+Earth
   // are friendly; Fire+Water and Air+Earth weaken each other; the rest are
   // neutral. simple-opposites: same strengthens, classic opposites weaken,
   // everything else neutral. Scores are shown, never hidden.
@@ -121,9 +123,15 @@
   // Quintessence conventions, all user-selected:
   //  courtValues: exclude | eleven (Page 11 … King 14) | low (Page 1 … King 4)
   //  foolValue: 0 | 22        majorValues: number | exclude
-  //  reduction: digits (add digits until 0–21) | modulo (subtract 22s)
+  //  reversedMode: ignore (a reversed card counts the same) | subtract
+  //    (a reversed card's value is taken away instead of added)
+  //  reduction: digits (add digits until 0–21) | modulo (subtract 22s
+  //    until 0–21) | stop22 (subtract or add 22s until 0–22, and a total
+  //    that lands on 22 stops there and is read as The Fool)
+  // Defaults, stated on the technique page: reversals are ignored and
+  // the digits are added — the most widely used working.
   function quintessence(draws, opts={}){
-    const o = { courtValues:'exclude', foolValue:0, majorValues:'number', reduction:'digits', ...opts };
+    const o = { courtValues:'exclude', foolValue:0, majorValues:'number', reduction:'digits', reversedMode:'ignore', ...opts };
     const parts = [];
     for(const d of draws){
       const m = meta(cardName(d)); if(!m) continue;
@@ -136,21 +144,30 @@
         else if(o.courtValues === 'low'){ v = m.number - 10; why = `court as ${v}`; }
         else why = 'court excluded by your setting';
       } else { v = m.number; why = `pip ${v}`; }
+      if(v !== null && o.reversedMode === 'subtract' && d && typeof d === 'object' && d.reversed){
+        v = -v; why += ', reversed so subtracted';
+      }
       parts.push({ card:m.name, value:v, why });
     }
     const counted = parts.filter(p => p.value !== null);
     if(!counted.length) return { parts, sum:0, steps:['Nothing to count under these settings.'], card:null, options:o };
     const sum = counted.reduce((s,p)=>s+p.value,0);
-    const steps = [`${counted.map(p=>p.value).join(' + ')} = ${sum}`];
+    const steps = [`${counted.map(p=>p.value).join(' + ').replace(/\+ -/g,'\u2212 ')} = ${sum}`];
     let n = sum;
-    if(o.reduction === 'modulo'){
+    if(o.reduction === 'stop22'){
+      while(n > 22){ n -= 22; steps.push(`subtract 22 \u2192 ${n}`); }
+      while(n < 0){ n += 22; steps.push(`add 22 \u2192 ${n}`); }
+      if(n === 22) steps.push('22 stops here: read as The Fool.');
+    } else if(o.reduction === 'modulo'){
       while(n > 21){ n -= 22; steps.push(`subtract 22 \u2192 ${n}`); }
-      if(n < 0) n = 0;
+      while(n < 0){ n += 22; steps.push(`add 22 \u2192 ${n}`); }
     } else {
+      if(n < 0){ while(n < 0){ n += 22; steps.push(`add 22 \u2192 ${n}`); } }
       while(n > 21){ const ds = String(n).split('').map(Number); n = ds.reduce((s,x)=>s+x,0);
         steps.push(`${ds.join(' + ')} = ${n}`); }
     }
-    const card = D.MAJORS.find(m => m[1] === n)?.[0] || null;
+    const card = n === 22 && o.reduction === 'stop22' ? 'The Fool'
+      : D.MAJORS.find(m => m[1] === n)?.[0] || null;
     steps.push(card ? `${n} is ${card}.` : `${n} has no Major.`);
     return { parts, sum, number:n, steps, card, options:o };
   }
@@ -200,7 +217,7 @@
       significator: sigMeta ? { card:sig, meta:sigMeta,
         inSpread: draws.findIndex(d => cardName(d) === sig),
         note: draws.some(d => cardName(d) === sig)
-          ? 'Your significator was actually drawn, which most readers take as the reading pointing straight at you.'
+          ? 'Your significator was actually drawn. Some readers take that as the reading pointing straight at you; it is a convention, not a rule.'
           : `Held in mind, not drawn. Its element is ${sigMeta.element}; compare it with the balance below.` } : null
     };
   }
@@ -277,7 +294,7 @@
   // scale and disagreement is reported, not averaged away.
   const SUIT_SPEED = { wands:{unit:'days',days:1,range:[1,14]}, swords:{unit:'weeks',days:7,range:[7,56]},
     cups:{unit:'months',days:30,range:[30,180]}, pentacles:{unit:'seasons',days:91,range:[91,730]} };
-  const bucket = days => days == null ? 'unknown' : days <= 14 ? 'days' : days <= 70 ? 'weeks' : days <= 400 ? 'months' : 'longer';
+  const bucket = days => days == null ? 'unknown' : days <= 14 ? 'days' : days <= 70 ? 'weeks' : days <= 180 ? 'months' : 'seasons';
   function timing(reading, sky={}){
     const draws = reading.draws || [], positions = reading.positions || [];
     let oi = positions.findIndex(p => /final outcome|most likely|^answer$/i.test(p||''));
@@ -290,8 +307,8 @@
     const topSuit = suitRows.length && (suitRows.length === 1 || suitRows[0][1] > suitRows[1][1]) ? suitRows[0] : null;
     if(topSuit && b.majors <= draws.length/2){
       const s = SUIT_SPEED[topSuit[0]];
-      methods.push({ method:'Suit speed', scale:bucket((s.range[0]+s.range[1])/2),
-        text:`${topSuit[1]} of ${draws.length} cards are ${topSuit[0]}. In the convention used here (Wands days, Swords weeks, Cups months, Pentacles seasons) that points to ${s.unit}, not a date.` });
+      methods.push({ method:'Suit speed', scale:s.unit,
+        text:`${topSuit[1]} of ${draws.length} cards are ${topSuit[0]}. In this site's convention (Wands days, Swords weeks, Cups months, Pentacles seasons — other readers give Pentacles years, and the ranges are this site's, not a rule of the tradition) that points to ${s.unit}, not a date.` });
     } else methods.push({ method:'Suit speed', scale:'unknown',
       text: b.majors > draws.length/2 ? 'Mostly Major Arcana, which carry no suit speed. This method stays silent.' : 'The suits are tied, so there is no dominant suit to read speed from.' });
     if(out && out.arcana === 'Minor' && !out.court){
@@ -315,7 +332,7 @@
       text: corr?.broad ? `${out?.name} holds a broad span (${corr.label}), too wide to time anything.` : 'No usable zodiac span for the outcome card.' });
     if(Number.isFinite(sky.moonAge)){
       const age = sky.moonAge, waxing = age < 14.77;
-      methods.push({ method:'Moon phase', scale:'weeks',
+      methods.push({ method:'Moon phase', scale:'unknown', // a rhythm, not a scale to agree or disagree with
         text:`The Moon is about ${age.toFixed(0)} days old (${sky.moonPhase || (waxing?'waxing':'waning')}). Folk practice starts things while it waxes and finishes or releases while it wanes — a rhythm of a week or two, not a deadline.` });
     }
     const scales = [...new Set(methods.map(m=>m.scale).filter(s=>s!=='unknown'))];
@@ -548,13 +565,15 @@
       textSize:one(raw.textSize,['normal','large','larger'],'normal'),
       contrast:one(raw.contrast,['standard','high'],'standard'),
       motion:one(raw.motion,['full','reduced','off'],'full'),
+      aiEnabled: raw.aiEnabled !== false,
       firstImpressionPause: raw.firstImpressionPause !== false,
       textFirst: raw.textFirst === true,
       dignityScheme:one(raw.dignityScheme,['golden-dawn','simple-opposites'],'golden-dawn'),
       courtValues:one(raw.courtValues,['exclude','eleven','low'],'exclude'),
       majorValues:one(raw.majorValues,['number','exclude'],'number'),
       foolValue: raw.foolValue === 22 ? 22 : 0,
-      reduction:one(raw.reduction,['digits','modulo'],'digits'),
+      reversedMode:one(raw.reversedMode,['ignore','subtract'],'ignore'),
+      reduction:one(raw.reduction,['digits','modulo','stop22'],'digits'),
       significator: ALL_CARDS.includes(raw.significator) ? raw.significator : ''
     };
   }

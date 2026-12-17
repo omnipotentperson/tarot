@@ -10,11 +10,12 @@ import path from 'node:path';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const reference = JSON.parse(read('data/reference.json'));
+const longDescriptions = JSON.parse(read('data/long-descriptions.json'));
 const evals = JSON.parse(read('tests/fixtures/ledger-evals.json'));
 
 // Only Turnstile siteverify is reachable through fetch, and only as a mock.
 let siteverifyCalls = 0;
-const ep = { console, Response, reference, crypto, TextEncoder, Uint8Array, URL,
+const ep = { console, Response, reference, longDescriptions, crypto, TextEncoder, Uint8Array, URL,
   fetch: async (url, init) => {
     assert.ok(String(url).includes('challenges.cloudflare.com'), `unexpected fetch: ${url}`);
     siteverifyCalls++;
@@ -23,7 +24,7 @@ const ep = { console, Response, reference, crypto, TextEncoder, Uint8Array, URL,
   } };
 ep.globalThis = ep; vm.createContext(ep);
 vm.runInContext(read('functions/api/ai-reading.js')
-  .replace(/^import reference.*$/m, '')
+  .replace(/^import reference.*$/m, '').replace(/^import longDescriptions.*$/m, '')
   .replaceAll('export async function', 'async function').replaceAll('export function', 'function')
   + `\n;globalThis.__s = { handleAiReading, handleAiAllowance, handleAnalytics, handleAdminAnalytics,
       handleAdminCountersExport, handleAdminCountersRestore, validateAiOutput, classifySafetyText,
@@ -138,7 +139,7 @@ const json = async r => ({ status:r.status, body:await r.json() });
 {
   const env = makeEnv(); providerText = VALID_THREE;
   let r = await json(await S.handleAiAllowance(req(null, { url:'https://example.test/api/ai-allowance' }), env));
-  assert.deepEqual(Object.keys(r.body).sort(), ['capped','globalCapUsd','limit','remaining','resetsAt','used']);
+  assert.deepEqual(Object.keys(r.body).sort(), ['capped','globalCapUsd','globalCapped','limit','remaining','resetsAt','used','visitorCapped']);
   assert.equal(r.body.globalCapUsd, 0.25); assert.equal(r.body.resetsAt, '2026-12-18T00:00:00.000Z');
   for (let n = 0; n < 8; n++) { now += 61000; assert.equal((await S.handleAiReading(req(THREE), env)).status, 200); }
   now += 61000; providerText = 'What can I understand about this job change?\n\nThis keeps your meaning and makes it open and specific.';

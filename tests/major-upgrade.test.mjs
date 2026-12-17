@@ -8,6 +8,7 @@ import { webcrypto } from 'node:crypto';
 const root = new URL('..', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
 const reference = JSON.parse(read('data/reference.json'));
+const longDescriptions = JSON.parse(read('data/long-descriptions.json'));
 
 // ---- Browser-ish context with the real scripts ---------------------------
 const store = new Map();
@@ -267,12 +268,12 @@ assert.ok(!toolsHtml.includes('<script>alert'));
 
 // ---- Server: structured only, bounded, mocked ---------------------------------------------
 let sent = null;
-const ep = { console, Response, JSON, Map, Set, Date, String, Number, Array, Object, Error, Math, RegExp, reference,
+const ep = { console, Response, JSON, Map, Set, Date, String, Number, Array, Object, Error, Math, RegExp, reference, longDescriptions,
   fetch: async (url, init) => { sent = { url, body:JSON.parse(init.body) };
     return { ok:true, json: async () => ({ choices:[{message:{content:'mock'}}], usage:{prompt_tokens:10,completion_tokens:5} }) }; } };
 ep.globalThis = ep; vm.createContext(ep);
 vm.runInContext(read('functions/api/ai-reading.js')
-  .replace(/^import reference.*$/m,'').replaceAll('export function','function').replaceAll('export async function','async function')
+  .replace(/^import reference.*$/m,'').replace(/^import longDescriptions.*$/m,'').replaceAll('export function','function').replaceAll('export async function','async function')
   + '\n;globalThis.__h=handleAiReading;', ep);
 const env = {}; env['OPENAI_' + 'API_KEY'] = String(Math.random());
 let ipN = 0;
@@ -286,7 +287,7 @@ const customBody = { kind:'tarot', spreadType:'custom', publicId:'VEIL-CUSTOM1',
   context:{ season:'Samhain' } };
 assert.equal((await call(customBody)).status, 200);
 let prompt = sent.body.messages[1].content;
-for (const s of ['Kitchen Table','touch on the board','natal Mars at 5.2° Aries','deck interview','physical deck','Base (shadow)'])
+for (const s of ['Kitchen Table',"linked in the spread's design",'natal Mars at 5.2° Aries','deck interview','physical deck','Base (shadow)'])
   assert.ok(prompt.includes(s), s);
 assert.equal((await call({ ...customBody, spread:{ title:'x', positions:Array(16).fill('p') } })).status, 400);
 assert.equal((await call({ ...customBody, contacts:[{card:'Two of Wands',kind:'natal',body:'Pluto',sign:'Aries',degree:99}] })).status, 400);
@@ -330,7 +331,7 @@ assert.ok(!/streak|coins|limited time|act now|premium|upgrade now/i.test(
 for (const s of ['body.motion-off','body.text-larger','body.contrast-high','prefers-reduced-motion',
   'spread-custom','veilReveal','overflow-x:auto'])
   assert.ok(css.includes(s), s);
-assert.ok(sw.includes('the-decan-ledger-v12') && sw.includes('veil-features.js') && sw.includes('brand.js') && sw.includes('MAX_RUNTIME_ENTRIES'));
+assert.ok(sw.includes('the-decan-ledger-v14') && sw.includes('veil-features.js') && sw.includes('brand.js') && sw.includes('MAX_RUNTIME_ENTRIES'));
 assert.ok(app.includes('AI is the reading on success'));
 assert.ok(!html.includes('Up to 25 readings'));
 console.log('PASS technique, journal, contacts, physical decks, bounded clarifier/follow-ups, sky windows, grimoire+encryption, text-first data, builder, timing, server caps, ease/accessibility');

@@ -133,7 +133,7 @@ assert.ok(app.includes("getPropertyValue('--card-aspect')"), 'fan follows deck a
 // Renamed build: new cache, brand module precached, card back optional so
 // a missing binary cannot reject the whole offline install.
 const sw = read('sw.js');
-assert.ok(sw.includes('the-decan-ledger-v12') && sw.includes("'./brand.js'"));
+assert.ok(sw.includes('the-decan-ledger-v14') && sw.includes("'./brand.js'"));
 assert.ok(sw.includes("const OPTIONAL = ['./assets/card-back.png']") && sw.includes('.catch(() => {})'));
 assert.ok(!/const ASSETS = \[[^\]]*card-back/.test(sw), 'card back not in required precache');
 assert.ok(read('index.html').includes('id="modalContext"'));

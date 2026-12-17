@@ -111,7 +111,7 @@ for (const [status, data, code, note] of [
   [502, { fallback:true, code:'ai-unavailable' }, 'ai-unavailable', 'unavailable'],
   [503, { fallback:true, code:'ai-disabled' }, 'ai-disabled', 'switched off'],
   [429, { fallback:true, code:'capped', allowance:{ used:10, limit:10 } }, 'capped', 'allowance is used up'],
-  [429, { fallback:true, code:'bot-check', turnstileRequired:true }, 'bot-check', 'person is asking']
+  [429, { fallback:true, code:'bot-check', turnstileRequired:true }, 'bot-check', 'pace check']
 ]) {
   ctx.fetch = reply(status, data);
   assert.equal(await t.requestAIText({ kind:'tarot', intention:'synthetic' }), '', code);
@@ -128,9 +128,9 @@ assert.ok(ledger.includes("fetch('/api/analytics'") && ledger.includes('ANALYTIC
 assert.ok(!/SECTION_PAGE = \{[^}]*safety/.test(ledger), 'no safety page value');
 assert.ok(ledger.includes("navigator.onLine === false") && ledger.includes('classifySafety(reading.intention'));
 const privacy = read('privacy.html');
-for (const s of ['Simple tallies in the reader','never counted','Google Fonts','No check that you are a person','no one else is brought in to track you'])
+for (const s of ['Simple tallies and limit markers in the reader','not in the tallies at all','Google Fonts','this site\'s own check','no one else is brought in to track you','AI is tried on its own','OpenAI','scrambled marker','midnight Greenwich Mean Time'])
   assert.ok(privacy.includes(s), s);
-assert.ok(read('scripts/generate-seo.mjs').includes('Simple tallies in the reader'), 'generator matches page');
+assert.ok(read('scripts/generate-seo.mjs').includes('Simple tallies and limit markers in the reader'), 'generator matches page');
 const ignore = read('.assetsignore').split('\n');
 for (const x of ['docs','ASSET_LICENSES.md','tests','scripts','worker.js','wrangler.jsonc'])
   assert.ok(ignore.includes(x), x);

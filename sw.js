@@ -1,7 +1,7 @@
-const CACHE = 'the-decan-ledger-v12'; // bumped 2026-12-17: mobile bar, plain visitor copy
+const CACHE = 'the-decan-ledger-v14'; // bumped 2026-12-17: correctness batch (ephemeris, Yes/No rubric, courts, AI switch, quintessence)
 const MAX_RUNTIME_ENTRIES = 140; // core app only (no generated SEO pages precached) plus card images as viewed
 const ASSETS = [
-  './', './styles.css', './veil.css', './app.js', './astrology.js', './veil-data.js',
+  './', './styles.css', './veil.css', './app.js', './astronomy-engine.min.js', './astrology.js', './veil-data.js',
   './veil-core.js', './veil-features.js', './ledger-core.js', './ledger.js',
   './brand.js', './ledger.css', './manifest.json',
   './assets/favicon.svg', './data/reference.json', './data/card-images.json'

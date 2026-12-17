@@ -51,6 +51,7 @@ assert.ok(timer.delay > 3500000 && timer.delay < 3700000, `boundary delay ${time
 assert.equal(t.applySeasonTheme('nonsense', new Date(2026,11,31)), 'yule');
 
 const reference = JSON.parse(read('data/reference.json'));
+const longDescriptions = JSON.parse(read('data/long-descriptions.json'));
 t.APP.tarotDeck = reference.fullDeck.map(t.normalizeCard);
 const byName = Object.fromEntries(t.APP.tarotDeck.map(c=>[c.name,c]));
 const names = ['The Tower','Five of Swords','Five of Cups','Queen of Cups','The Star','Knight of Wands','Four of Pentacles','The Moon','Ten of Swords','The Sun'];
@@ -77,7 +78,7 @@ toggle.checked = true;
 
 const fallback = t.tarotSynthesis('celtic', reading.draws, reading.intention, null, reading.positions, null);
 for (const n of names) assert.ok(fallback.includes(n));
-assert.match(fallback, /one movement/); assert.match(fallback, /The tension is/);
+assert.match(fallback, /one movement/); assert.match(fallback, /by its own reversed meaning/); assert.ok(!/blocked or turned inward|can still move/.test(fallback));
 
 // Shared links: HTML/images/meanings in the payload are never trusted.
 const evil = t.validatedSharedReading({ spreadType:'three', publicId:'VEIL-TEST1234',
@@ -98,12 +99,12 @@ await assert.rejects(() => t.loadReferenceData(), /failed to load/);
 
 // Endpoint: structured only, prompt built server-side, fetch mocked.
 let sent = null;
-const ep = { console, Response, JSON, Map, Set, Date, String, Number, Array, Object, Error, Math, RegExp, reference,
+const ep = { console, Response, JSON, Map, Set, Date, String, Number, Array, Object, Error, Math, RegExp, reference, longDescriptions,
   fetch: async (url, init) => { sent = { url, body: JSON.parse(init.body) };
     return { ok:true, json: async () => ({ choices:[{message:{content:'mock'}}], usage:{prompt_tokens:10,completion_tokens:5} }) }; } };
 ep.globalThis = ep; vm.createContext(ep);
 vm.runInContext(read('functions/api/ai-reading.js')
-  .replace(/^import reference.*$/m,'').replaceAll('export function','function').replaceAll('export async function','async function')
+  .replace(/^import reference.*$/m,'').replace(/^import longDescriptions.*$/m,'').replaceAll('export function','function').replaceAll('export async function','async function')
   + '\n;globalThis.__h=handleAiReading;', ep);
 const env = {}; env['OPENAI_' + 'API_KEY'] = String(Math.random());
 const call = body => ep.__h({ headers:{get:()=>'192.0.2.1'}, json: async () => body }, env);
